@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panoul meu (bani virtuali)</title>
+<style>
+:root{--bg:#0f131a;--card:#181e28;--line:#2a3342;--txt:#e8edf5;--mut:#8c97a8;--g:#2fbf71;--r:#ef5350;--y:#f5b942}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px system-ui,sans-serif}
+.wrap{max-width:1100px;margin:auto;padding:14px;display:grid;gap:12px;grid-template-columns:2fr 1fr}
+@media(max-width:800px){.wrap{grid-template-columns:1fr}}
+.full{grid-column:1/-1}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+h2{margin:0 0 8px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+button{background:#232c3a;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px 14px;font:inherit;cursor:pointer}
+button.on{border-color:var(--y);color:var(--y)}button.buy{background:var(--g);border:0;color:#06210f;font-weight:700}
+button.sell{background:var(--r);border:0;color:#2a0606;font-weight:700}
+input{width:90px;background:#0f131a;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
+.big{font-size:30px;font-weight:700}.mut{color:var(--mut);font-size:13px}.g{color:var(--g)}.r{color:var(--r)}
+canvas{width:100%;height:330px;display:block}
+.item{border-top:1px solid var(--line);padding:9px 0}.badge{background:var(--y);color:#201500;border-radius:6px;padding:1px 7px;font-weight:700;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card full row sp">
+    <div class="row" id="tabs"></div>
+    <div><span class="big" id="price">...</span> <span id="chg"></span></div>
+    <div class="row">
+      <div>👤 Tu<br><span class="big" id="me">–</span></div>
+      <div style="margin-left:18px">🤖 Robot<br><span class="big" id="bot">–</span></div>
+    </div>
+  </div>
+  <div class="card full" id="now">Se încarcă prețurile...</div>
+  <div class="card">
+    <h2>Grafic 4 ore · ▲ robotul cumpără · ▼ robotul vinde</h2>
+    <canvas id="chart"></canvas>
+  </div>
+  <div class="card">
+    <h2>Cumperi tu (bani virtuali)</h2>
+    <div class="row">Suma <input id="amount" type="number" value="1000" min="10" step="100"> €</div>
+    <div class="row" style="margin-top:8px">Stop <input id="stop" type="number" value="3" min="0.5" max="50" step="0.5"> % sub preț</div>
+    <p><button class="buy" id="buy">CUMPĂRĂ</button></p>
+    <div class="mut">Liber: <span id="cash"></span>. Comision 0,25% la fiecare parte, ca la robot.</div>
+  </div>
+  <div class="card"><h2>Pozițiile tale</h2><div id="mine"></div></div>
+  <div class="card"><h2>Ce face robotul</h2><div id="robot"></div></div>
+  <div class="card full"><h2>Istoricul tău</h2><div id="hist"></div>
+    <p><button id="reset">Începe de la zero</button></p>
+    <div class="mut">Doar joacă: niciun ban real, nicio bursă conectată. Regulile robotului au picat la validare. Pagina trebuie ținută deschisă ca să se actualizeze; semnalele vin și pe Telegram.</div>
+  </div>
+</div>
+<script>
+"use strict";
+// === LOGICA (aceeași ca în lab/semnale.py) ===
+const H4 = 4*3600*1000, CAPITAL = 10000, FEE = 0.0025, START = Date.UTC(2026,11,27);
+function ema(v,n){const o=Array(v.length).fill(null);if(v.length<n)return o;o[n-1]=v.slice(0,n).reduce((a,b)=>a+b,0)/n;
+  for(let i=n;i<v.length;i++)o[i]=o[i-1]+2/(n+1)*(v[i]-o[i-1]);return o}
+function atr(c,n=14){const tr=c.slice(1).map((x,i)=>Math.max(x[2]-x[3],Math.abs(x[2]-c[i][4]),Math.abs(x[3]-c[i][4])));
+  const o=Array(c.length).fill(NaN);if(tr.length>=n){o[n]=tr.slice(0,n).reduce((a,b)=>a+b,0)/n;
+  for(let i=n+1;i<c.length;i++)o[i]=(o[i-1]*(n-1)+tr[i-1])/n}return o}
+function trend(c){const cl=c.map(x=>x[4]),f=ema(cl,20),s=ema(cl,100),up=f.map((x,i)=>s[i]!==null&&x>s[i]);
+  return [c.map((_,i)=>i>0&&s[i-1]!==null&&up[i]&&!up[i-1]),c.map((_,i)=>i>0&&up[i-1]&&!up[i])]}
+function breakout(c){return [c.map((x,i)=>i>=48&&x[4]>Math.max(...c.slice(i-48,i).map(y=>y[2]))),
+  c.map((x,i)=>i>=24&&x[4]<Math.min(...c.slice(i-24,i).map(y=>y[3])))]}
+function stopDistance(a,p){return a>0&&p>0?Math.min(.03,Math.max(.01,2*a/p)):.03}
+function replay(c,rule,start=400){const [en,ex]=rule(c),a=atr(c),events=[];let pos=null;
+  for(let i=start;i<c.length;i++){const [ts,,,low,close,vol]=c[i];
+    if(pos&&low<=pos.stop){events.push({i,kind:"STOP",price:pos.stop,pos});pos=null}
+    else if(pos&&ex[i]){events.push({i,kind:"VINDE",price:close,pos});pos=null}
+    else if(!pos&&en[i]&&vol>0){pos={price:close,stop:close*(1-stopDistance(a[i],close)),ts};events.push({i,kind:"CUMPĂRĂ",price:close,pos})}}
+  return {pos,events}}
+const size = p => Math.min(.005*CAPITAL/(1-p.stop/p.price), .25*CAPITAL);
+const result = (entry,price) => price*(1-FEE)/(entry*(1+FEE))-1;
+// === SFÂRȘITUL LOGICII ===
+
+const PAIRS=["BTC-EUR","ETH-EUR"], RULES=[["Trend",trend],["Spargere",breakout]];
+const API="https://www.okx.com/api/v5/market/";
+const $=id=>document.getElementById(id);
+const eur=(x,d=0)=>x.toLocaleString("ro-RO",{minimumFractionDigits:d,maximumFractionDigits:d})+" €";
+const pct=x=>`<span class="${x>=0?"g":"r"}">${x>=0?"+":""}${(100*x).toFixed(1)}%</span>`;
+const when=t=>new Date(t).toLocaleString("ro-RO",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+let pair=PAIRS[0], candles={}, live={}, seen=null, lastCandles=0, error="";
+const fresh=()=>({cash:CAPITAL,open:[],hist:[]});
+let acc;try{acc=JSON.parse(localStorage.getItem("panou"))||fresh()}catch(e){acc=fresh()}
+const save=()=>{try{localStorage.setItem("panou",JSON.stringify(acc))}catch(e){}};
+
+async function get(url){const r=await fetch(API+url);const j=await r.json();if(j.code!=="0")throw Error(j.msg);return j.data}
+async function loadCandles(p){const rows={};let after="";
+  for(let n=0;n<4;n++){const d=await get(`candles?instId=${p}&bar=4H&limit=300${after}`);if(!d.length)break;
+    for(const r of d)rows[r[0]]=[...r.slice(0,6).map(Number),r[8]==="1"];after="&after="+d[d.length-1][0]}
+  return Object.values(rows).sort((a,b)=>a[0]-b[0])}
+const closed=p=>candles[p].filter(x=>x[6]);
+
+function closeTrade(k,price,why){const t=acc.open[k];const back=t.amount*(1+result(t.price,price));
+  acc.cash+=back;acc.hist.unshift({pair:t.pair,price:t.price,exit:price,pnl:back-t.amount,why,ts:Date.now()});acc.open.splice(k,1);save()}
+function checkStops(){for(let k=acc.open.length-1;k>=0;k--){const t=acc.open[k];
+  // și lumânările închise cât pagina a fost închisă
+  const hit=(candles[t.pair]||[]).some(c=>c[0]>=t.ts&&c[3]<=t.stop)||live[t.pair]<=t.stop;
+  if(hit)closeTrade(k,t.stop,"stop")}}
+
+function robot(){let score=CAPITAL;const list=[],news=[];
+  for(const p of PAIRS){const c=closed(p);for(const [name,rule] of RULES){const {pos,events}=replay(c,rule);
+      for(const e of events){if(e.kind!=="CUMPĂRĂ"&&e.pos.ts+H4>=START)score+=size(e.pos)*result(e.pos.price,e.price);
+        if(Date.now()-(c[e.i][0]+H4)<24*3600*1000&&e.pos.ts+H4>=START)news.push({...e,pair:p,name,at:c[e.i][0]+H4})}
+      if(pos&&pos.ts+H4>=START)score+=size(pos)*result(pos.price,live[p]);
+      list.push({pair:p,name,pos,events,c})}}
+  news.sort((a,b)=>b.at-a.at);return {score,list,news}}
+
+function buy(p,amount,stopFrac){const price=live[p];
+  if(!(amount>0)||amount>acc.cash+0.001){alert("Sumă mai mare decât banii liberi.");return}
+  if(!(stopFrac>0&&stopFrac<1)){alert("Stop greșit.");return}
+  acc.cash-=amount;acc.open.push({pair:p,price,amount,stop:price*(1-stopFrac),ts:Date.now()});save();render()}
+
+function draw(bot){const cv=$("chart"),d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*d;cv.height=h*d;
+  const g=cv.getContext("2d");g.scale(d,d);const all=candles[pair],c=all.slice(-Math.max(40,Math.floor(w/7))),off=all.length-c.length;
+  const stops=acc.open.filter(t=>t.pair===pair).map(t=>t.stop);
+  const hi=Math.max(...c.map(x=>x[2])),lo=Math.min(...c.map(x=>x[3]),...stops),W=w-62,step=W/c.length;
+  const y=v=>18+(hi-v)/(hi-lo||1)*(h-36);g.font="12px system-ui";
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;g.strokeStyle="#2a3342";g.beginPath();g.moveTo(0,y(v));g.lineTo(W,y(v));g.stroke();g.fillStyle="#8c97a8";g.fillText(Math.round(v),W+6,y(v)+4)}
+  c.forEach((x,i)=>{const m=i*step+step/2,up=x[4]>=x[1];g.strokeStyle=g.fillStyle=up?"#2fbf71":"#ef5350";
+    g.beginPath();g.moveTo(m,y(x[2]));g.lineTo(m,y(x[3]));g.stroke();g.fillRect(m-step*.35,y(Math.max(x[1],x[4])),step*.7,Math.max(1,Math.abs(y(x[1])-y(x[4]))))});
+  for(const s of bot.list.filter(s=>s.pair===pair))for(const e of s.events){const i=e.i-off;if(i<0)continue;const m=i*step+step/2,b=e.kind==="CUMPĂRĂ";
+    g.fillStyle=b?"#f5b942":"#c58cff";g.fillText(b?"▲":"▼",m-5,b?y(c[i][3])+14:y(c[i][2])-5)}
+  for(const t of acc.open.filter(t=>t.pair===pair))for(const [v,col,label] of [[t.price,"#5aa9ff","tu"],[t.stop,"#ef5350","stop"]]){
+    g.strokeStyle=g.fillStyle=col;g.setLineDash([5,4]);g.beginPath();g.moveTo(0,y(v));g.lineTo(W,y(v));g.stroke();g.setLineDash([]);g.fillText(label,4,y(v)-4)}}
+
+function render(){
+  $("tabs").innerHTML=PAIRS.map(p=>`<button data-p="${p}" class="${p===pair?"on":""}">${p.split("-")[0]}</button>`).join("");
+  if(!PAIRS.every(p=>candles[p]&&live[p])){$("now").textContent=error||"Se încarcă prețurile...";return}
+  checkStops();const bot=robot(),price=live[pair],c=candles[pair];
+  $("price").textContent=eur(price,pair[0]==="E"?2:0);$("chg").innerHTML=pct(price/c[c.length-7][4]-1)+' <span class="mut">24h</span>';
+  const equity=acc.cash+acc.open.reduce((s,t)=>s+t.amount*(1+result(t.price,live[t.pair])),0);
+  $("me").textContent=eur(equity);$("bot").textContent=eur(bot.score);$("cash").textContent=eur(acc.cash);
+  const n=bot.news[0];
+  $("now").innerHTML=(error?`<div class="r">${error}</div>`:"")+(n?`<div class="row sp"><div><span class="badge">SEMNAL</span>
+    <b class="${n.kind==="CUMPĂRĂ"?"g":"r"}">${n.kind}</b> ${n.pair.split("-")[0]} (${n.name}) la ${eur(n.price)} · ${when(n.at)}
+    ${n.kind==="CUMPĂRĂ"?`<div class="mut">suma ${eur(size(n.pos))}, stop ${eur(n.pos.stop)}</div>`:""}</div>
+    ${n.kind==="CUMPĂRĂ"&&Date.now()-n.at<H4?`<button class="buy" id="copy">Copiază semnalul</button>`:""}</div>`
+    :"😴 <b>Niciun semnal nou.</b> <span class='mut'>Nu trebuie să faci nimic.</span>");
+  if($("copy"))$("copy").onclick=()=>buy(n.pair,Math.min(Math.round(size(n.pos)),acc.cash),1-n.pos.stop/n.pos.price);
+  $("mine").innerHTML=acc.open.map((t,k)=>`<div class="item row sp"><div><b>${t.pair.split("-")[0]}</b> ${eur(t.amount)} la ${eur(t.price)}
+    <div class="mut">stop ${eur(t.stop)}</div></div><div>${pct(result(t.price,live[t.pair]))} <button class="sell" data-k="${k}">VINDE</button></div></div>`).join("")||"<div class='mut'>Nimic deschis.</div>";
+  $("robot").innerHTML=bot.list.map(s=>`<div class="item"><b>${s.pair.split("-")[0]}</b> · ${s.name}: `+(s.pos?
+    `în piață de la ${eur(s.pos.price)} ${pct(result(s.pos.price,live[s.pair]))}<div class="mut">stop ${eur(s.pos.stop)}${s.pos.ts+H4<START?" · poziție veche, nu intră în scor":""}</div>`
+    :`<span class="mut">pe dinafară</span>`)+"</div>").join("");
+  $("hist").innerHTML=acc.hist.slice(0,15).map(t=>`<div class="item row sp"><div>${when(t.ts)} · ${t.pair.split("-")[0]} ${eur(t.price)} → ${eur(t.exit)} <span class="mut">${t.why}</span></div>
+    <b class="${t.pnl>=0?"g":"r"}">${t.pnl>=0?"+":""}${eur(t.pnl,2)}</b></div>`).join("")||"<div class='mut'>Nicio tranzacție închisă.</div>";
+  draw(bot);
+  const key=n?n.at+n.pair+n.name+n.kind:"";if(seen!==null&&key&&key!==seen)document.title="🔔 "+n.kind+" "+n.pair.split("-")[0];seen=key}
+
+async function tick(){try{
+    const stale=Date.now()-lastCandles>120000;
+    for(const p of PAIRS){live[p]=Number((await get("ticker?instId="+p))[0].last);if(stale)candles[p]=await loadCandles(p)}
+    if(stale)lastCandles=Date.now();error=""
+  }catch(e){error="Nu pot lua prețurile acum. Verifică internetul; încerc din nou."}
+  render();setTimeout(tick,15000)}
+
+$("tabs").onclick=e=>{if(e.target.dataset.p){pair=e.target.dataset.p;render()}};
+$("mine").onclick=e=>{const k=e.target.dataset.k;if(k!==undefined){closeTrade(+k,live[acc.open[k].pair],"tu");render()}};
+$("buy").onclick=()=>{if(!live[pair])return;buy(pair,Number($("amount").value),Number($("stop").value)/100)};
+$("reset").onclick=()=>{if(confirm("Ștergi tot și începi cu 10.000 virtuali?")){acc=fresh();save();render()}};
+addEventListener("click",()=>{if(document.title.startsWith("🔔"))document.title="Panoul meu (bani virtuali)"});
+addEventListener("resize",render);
+tick();
+</script>
+</body>
+</html>
