@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Panoul meu (bani virtuali)</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:#0f131a;--card:#181e28;--line:#2a3342;--txt:#e8edf5;--mut:#8c97a8;--g:#2fbf71;--r:#ef5350;--y:#f5b942}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px system-ui,sans-serif}
@@ -46,6 +47,7 @@ canvas{width:100%;height:330px;display:block}
   <div class="card"><h2>Pozițiile tale</h2><div id="mine"></div></div>
   <div class="card"><h2>Ce face robotul</h2><div id="robot"></div></div>
   <div class="card full"><h2>Istoricul tău</h2><div id="hist"></div>
+    <div class="mut" id="sync"></div>
     <p><button id="reset">Începe de la zero</button></p>
     <div class="mut">Doar joacă: niciun ban real, nicio bursă conectată. Regulile robotului au picat la validare. Pagina trebuie ținută deschisă ca să se actualizeze; semnalele vin și pe Telegram.</div>
   </div>
@@ -83,7 +85,19 @@ const when=t=>new Date(t).toLocaleString("ro-RO",{day:"2-digit",month:"2-digit",
 let pair=PAIRS[0], candles={}, live={}, seen=null, lastCandles=0, error="";
 const fresh=()=>({cash:CAPITAL,open:[],hist:[]});
 let acc;try{acc=JSON.parse(localStorage.getItem("panou"))||fresh()}catch(e){acc=fresh()}
-const save=()=>{try{localStorage.setItem("panou",JSON.stringify(acc))}catch(e){}};
+// Deschis din Telegram: contul stă în Telegram CloudStorage, același pe toate dispozitivele.
+const tg=window.Telegram&&window.Telegram.WebApp;
+const cloud=tg&&tg.initData&&tg.isVersionAtLeast("6.9")?tg.CloudStorage:null;
+if(cloud){tg.ready();tg.expand()}
+const call=(f,...a)=>new Promise((ok,no)=>{const t=setTimeout(()=>no(Error("cloud")),8000);
+  cloud[f](...a,(e,v)=>{clearTimeout(t);e?no(Error(e)):ok(v)})});
+async function pull(){if(!cloud)return;const v=await call("getItem","panou");if(v)acc=JSON.parse(v)}
+async function push(){try{localStorage.setItem("panou",JSON.stringify(acc))}catch(e){}
+  if(cloud)await call("setItem","panou",JSON.stringify(acc))}
+// Orice modificare: întâi citește ultima variantă, apoi schimbă, apoi salvează. Pe rând, nu în paralel.
+let queue=Promise.resolve();
+function change(fn){queue=queue.then(async()=>{try{await pull();if(fn()!==false)await push()}
+  catch(e){alert("Nu pot sincroniza contul. Încearcă din nou.")}render()});return queue}
 
 async function get(url){const r=await fetch(API+url);const j=await r.json();if(j.code!=="0")throw Error(j.msg);return j.data}
 async function loadCandles(p){const rows={};let after="";
@@ -92,12 +106,12 @@ async function loadCandles(p){const rows={};let after="";
   return Object.values(rows).sort((a,b)=>a[0]-b[0])}
 const closed=p=>candles[p].filter(x=>x[6]);
 
-function closeTrade(k,price,why){const t=acc.open[k];const back=t.amount*(1+result(t.price,price));
-  acc.cash+=back;acc.hist.unshift({pair:t.pair,price:t.price,exit:price,pnl:back-t.amount,why,ts:Date.now()});acc.open.splice(k,1);save()}
-function checkStops(){for(let k=acc.open.length-1;k>=0;k--){const t=acc.open[k];
-  // și lumânările închise cât pagina a fost închisă
-  const hit=(candles[t.pair]||[]).some(c=>c[0]>=t.ts&&c[3]<=t.stop)||live[t.pair]<=t.stop;
-  if(hit)closeTrade(k,t.stop,"stop")}}
+function closeTrade(t,price,why){const k=acc.open.indexOf(t);if(k<0)return;const back=t.amount*(1+result(t.price,price));
+  acc.cash+=back;acc.hist.unshift({pair:t.pair,price:t.price,exit:price,pnl:back-t.amount,why,ts:Date.now()});
+  acc.hist.length=Math.min(acc.hist.length,20);acc.open.splice(k,1)}   // o valoare din cloud are maxim 4096 de caractere
+// și lumânările închise cât pagina a fost închisă
+const hit=t=>(candles[t.pair]||[]).some(c=>c[0]>=t.ts&&c[3]<=t.stop)||live[t.pair]<=t.stop;
+function checkStops(){let changed=false;for(const t of [...acc.open])if(hit(t)){closeTrade(t,t.stop,"stop");changed=true}return changed}
 
 function robot(){let score=CAPITAL;const list=[],news=[];
   for(const p of PAIRS){const c=closed(p);for(const [name,rule] of RULES){const {pos,events}=replay(c,rule);
@@ -110,7 +124,8 @@ function robot(){let score=CAPITAL;const list=[],news=[];
 function buy(p,amount,stopFrac){const price=live[p];
   if(!(amount>0)||amount>acc.cash+0.001){alert("Sumă mai mare decât banii liberi.");return}
   if(!(stopFrac>0&&stopFrac<1)){alert("Stop greșit.");return}
-  acc.cash-=amount;acc.open.push({pair:p,price,amount,stop:price*(1-stopFrac),ts:Date.now()});save();render()}
+  change(()=>{if(amount>acc.cash+0.001||acc.open.length>=10){alert("Nu mai ai bani liberi sau ai deja 10 poziții.");return false}
+    acc.cash-=amount;acc.open.push({pair:p,price,amount,stop:price*(1-stopFrac),ts:Date.now()})})}
 
 function draw(bot){const cv=$("chart"),d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*d;cv.height=h*d;
   const g=cv.getContext("2d");g.scale(d,d);const all=candles[pair],c=all.slice(-Math.max(40,Math.floor(w/7))),off=all.length-c.length;
@@ -128,7 +143,7 @@ function draw(bot){const cv=$("chart"),d=devicePixelRatio||1,w=cv.clientWidth,h=
 function render(){
   $("tabs").innerHTML=PAIRS.map(p=>`<button data-p="${p}" class="${p===pair?"on":""}">${p.split("-")[0]}</button>`).join("");
   if(!PAIRS.every(p=>candles[p]&&live[p])){$("now").textContent=error||"Se încarcă prețurile...";return}
-  checkStops();const bot=robot(),price=live[pair],c=candles[pair];
+  const bot=robot(),price=live[pair],c=candles[pair];
   $("price").textContent=eur(price,pair[0]==="E"?2:0);$("chg").innerHTML=pct(price/c[c.length-7][4]-1)+' <span class="mut">24h</span>';
   const equity=acc.cash+acc.open.reduce((s,t)=>s+t.amount*(1+result(t.price,live[t.pair])),0);
   $("me").textContent=eur(equity);$("bot").textContent=eur(bot.score);$("cash").textContent=eur(acc.cash);
@@ -146,6 +161,7 @@ function render(){
     :`<span class="mut">pe dinafară</span>`)+"</div>").join("");
   $("hist").innerHTML=acc.hist.slice(0,15).map(t=>`<div class="item row sp"><div>${when(t.ts)} · ${t.pair.split("-")[0]} ${eur(t.price)} → ${eur(t.exit)} <span class="mut">${t.why}</span></div>
     <b class="${t.pnl>=0?"g":"r"}">${t.pnl>=0?"+":""}${eur(t.pnl,2)}</b></div>`).join("")||"<div class='mut'>Nicio tranzacție închisă.</div>";
+  $("sync").textContent=cloud?"☁️ Cont sincronizat prin Telegram.":"💾 Cont salvat doar pe acest dispozitiv. Deschide panoul din botul de Telegram ca să fie același peste tot.";
   draw(bot);
   const key=n?n.at+n.pair+n.name+n.kind:"";if(seen!==null&&key&&key!==seen)document.title="🔔 "+n.kind+" "+n.pair.split("-")[0];seen=key}
 
@@ -154,12 +170,16 @@ async function tick(){try{
     for(const p of PAIRS){live[p]=Number((await get("ticker?instId="+p))[0].last);if(stale)candles[p]=await loadCandles(p)}
     if(stale)lastCandles=Date.now();error=""
   }catch(e){error="Nu pot lua prețurile acum. Verifică internetul; încerc din nou."}
-  render();setTimeout(tick,15000)}
+  // ia contul din cloud (poate l-ai schimbat pe alt dispozitiv) și aplică stopurile
+  queue=queue.then(async()=>{try{await pull();if(PAIRS.every(p=>candles[p]&&live[p])&&checkStops())await push()}
+    catch(e){error="Nu pot sincroniza contul acum."}});
+  await queue;render();setTimeout(tick,15000)}
 
 $("tabs").onclick=e=>{if(e.target.dataset.p){pair=e.target.dataset.p;render()}};
-$("mine").onclick=e=>{const k=e.target.dataset.k;if(k!==undefined){closeTrade(+k,live[acc.open[k].pair],"tu");render()}};
+$("mine").onclick=e=>{const k=e.target.dataset.k;if(k!==undefined){const ts=acc.open[k].ts;
+  change(()=>{const t=acc.open.find(x=>x.ts===ts);if(!t)return false;closeTrade(t,live[t.pair],"tu")})}};
 $("buy").onclick=()=>{if(!live[pair])return;buy(pair,Number($("amount").value),Number($("stop").value)/100)};
-$("reset").onclick=()=>{if(confirm("Ștergi tot și începi cu 10.000 virtuali?")){acc=fresh();save();render()}};
+$("reset").onclick=()=>{if(confirm("Ștergi tot și începi cu 10.000 virtuali?"))change(()=>{acc=fresh()})};
 addEventListener("click",()=>{if(document.title.startsWith("🔔"))document.title="Panoul meu (bani virtuali)"});
 addEventListener("resize",render);
 tick();
