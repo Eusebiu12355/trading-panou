@@ -34,8 +34,9 @@ canvas{width:100%;height:330px;display:block}
   </div>
   <div class="card full" id="now">Se încarcă prețurile...</div>
   <div class="card">
-    <h2>Grafic 4 ore · ▲ robotul cumpără · ▼ robotul vinde</h2>
-    <canvas id="chart"></canvas>
+    <div class="row" style="margin-bottom:8px"><button id="vrobot" class="on">Robot</button><button id="vtv">TradingView</button></div>
+    <div id="boxrobot"><h2>Grafic 4 ore · ▲ robotul cumpără · ▼ robotul vinde</h2><canvas id="chart"></canvas></div>
+    <div id="boxtv" style="height:420px;display:none"></div>
   </div>
   <div class="card">
     <h2>Cumperi tu (bani virtuali)</h2>
@@ -140,6 +141,16 @@ function draw(bot){const cv=$("chart"),d=devicePixelRatio||1,w=cv.clientWidth,h=
   for(const t of acc.open.filter(t=>t.pair===pair))for(const [v,col,label] of [[t.price,"#5aa9ff","tu"],[t.stop,"#ef5350","stop"]]){
     g.strokeStyle=g.fillStyle=col;g.setLineDash([5,4]);g.beginPath();g.moveTo(0,y(v));g.lineTo(W,y(v));g.stroke();g.setLineDash([]);g.fillText(label,4,y(v)-4)}}
 
+// Graficul TradingView (widget oficial). Doar de privit: semnalele se calculează din prețurile OKX.
+let view="robot", tvPair=null;
+function showTV(){const box=$("boxtv");if(view!=="tv"||tvPair===pair)return;tvPair=pair;
+  box.innerHTML='<div class="tradingview-widget-container" style="height:100%"><div class="tradingview-widget-container__widget" style="height:100%"></div></div>';
+  const sc=document.createElement("script");sc.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";sc.async=true;
+  sc.textContent=JSON.stringify({symbol:"OKX:"+pair.replace("-",""),interval:"240",theme:"dark",autosize:true,locale:"ro",allow_symbol_change:false});
+  box.firstChild.appendChild(sc)}
+function setView(v){view=v;$("boxrobot").style.display=v==="robot"?"":"none";$("boxtv").style.display=v==="tv"?"":"none";
+  $("vrobot").className=v==="robot"?"on":"";$("vtv").className=v==="tv"?"on":"";render();showTV()}
+
 function render(){
   $("tabs").innerHTML=PAIRS.map(p=>`<button data-p="${p}" class="${p===pair?"on":""}">${p.split("-")[0]}</button>`).join("");
   if(!PAIRS.every(p=>candles[p]&&live[p])){$("now").textContent=error||"Se încarcă prețurile...";return}
@@ -162,7 +173,7 @@ function render(){
   $("hist").innerHTML=acc.hist.slice(0,15).map(t=>`<div class="item row sp"><div>${when(t.ts)} · ${t.pair.split("-")[0]} ${eur(t.price)} → ${eur(t.exit)} <span class="mut">${t.why}</span></div>
     <b class="${t.pnl>=0?"g":"r"}">${t.pnl>=0?"+":""}${eur(t.pnl,2)}</b></div>`).join("")||"<div class='mut'>Nicio tranzacție închisă.</div>";
   $("sync").textContent=cloud?"☁️ Cont sincronizat prin Telegram.":"💾 Cont salvat doar pe acest dispozitiv. Deschide panoul din botul de Telegram ca să fie același peste tot.";
-  draw(bot);
+  if(view==="robot")draw(bot);
   const key=n?n.at+n.pair+n.name+n.kind:"";if(seen!==null&&key&&key!==seen)document.title="🔔 "+n.kind+" "+n.pair.split("-")[0];seen=key}
 
 async function tick(){try{
@@ -175,7 +186,8 @@ async function tick(){try{
     catch(e){error="Nu pot sincroniza contul acum."}});
   await queue;render();setTimeout(tick,15000)}
 
-$("tabs").onclick=e=>{if(e.target.dataset.p){pair=e.target.dataset.p;render()}};
+$("tabs").onclick=e=>{if(e.target.dataset.p){pair=e.target.dataset.p;render();showTV()}};
+$("vrobot").onclick=()=>setView("robot");$("vtv").onclick=()=>setView("tv");
 $("mine").onclick=e=>{const k=e.target.dataset.k;if(k!==undefined){const ts=acc.open[k].ts;
   change(()=>{const t=acc.open.find(x=>x.ts===ts);if(!t)return false;closeTrade(t,live[t.pair],"tu")})}};
 $("buy").onclick=()=>{if(!live[pair])return;buy(pair,Number($("amount").value),Number($("stop").value)/100)};
