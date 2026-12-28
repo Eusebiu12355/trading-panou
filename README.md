@@ -1,3 +1,3 @@
-# Panou de joacă
+# Panoul robotului
 
-Prețuri BTC și ETH, semnale de joacă și cumpărare cu bani virtuali. Nu se conectează la nicio bursă și nu trimite ordine. Nu este sfat de investiții.
+Arată ce face robotul cu bani de joacă (BTC și ETH). Nu se conectează la nicio bursă și nu trimite ordine. Nu este sfat de investiții.
