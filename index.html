@@ -69,6 +69,16 @@ function replay15(c,start){let money=CAP15,qty=0,bought=0;const ops=[];
     if(!qty&&p>Math.max(...c.slice(i-48,i).map(x=>x[2]))){qty=money*(1-COST15)/p;money=0;bought=p;ops.push({at,kind:"CUMPĂRĂ",price:p,res:null})}
     else if(qty&&p<Math.min(...c.slice(i-24,i).map(x=>x[3]))){money=qty*p*(1-COST15);qty=0;ops.push({at,kind:"VINDE",price:p,res:p*(1-COST15)**2/bought-1})}}
   return {money,qty,bought,ops}}
+// --- robotul rapid (lab/rapid.py) ---
+const STARTR = 1798577100000;
+function rsi(cl){const o=cl.map(()=>50);let up=0,down=0;
+  for(let i=1;i<cl.length;i++){const d=cl[i]-cl[i-1],k=Math.min(i,14);up+=(Math.max(d,0)-up)/k;down+=(Math.max(-d,0)-down)/k;
+    if(i>=14)o[i]=up+down?100*up/(up+down):50}return o}
+function replayRapid(c,start){let money=CAP15,qty=0,bought=0,age=0;const ops=[],s=rsi(c.map(x=>x[4]));
+  for(let i=48;i<c.length;i++){const at=c[i][0]+M15,p=c[i][4];if(at<=start)continue;
+    if(!qty){if(s[i]<30){qty=money*(1-COST15)/p;money=0;bought=p;age=0;ops.push({at,kind:"CUMPĂRĂ",price:p,res:null})}}
+    else{age++;if(s[i]>55||p<=bought*.98||age>=96){money=qty*p*(1-COST15);qty=0;ops.push({at,kind:"VINDE",price:p,res:p*(1-COST15)**2/bought-1})}}}
+  return {money,qty,bought,ops}}
 // --- agentul AI (lab/agent.py) ---
 function replayAgent(dec,c){let pos=null,profit=0;const closed=[];
   const close=(at,kind,price)=>{const res=result(pos.price,price);profit+=size(pos)*res;closed.push({at,kind,price,res});pos=null};
@@ -85,6 +95,7 @@ const BOTS={
  Elan:{ico:"⚡",tag:"picat la test",short:"Cumpără după o bară mare în sus.",how:"Așteaptă o urcare bruscă și mare. Foarte rar.",tf:"4 ore"},
  Forex:{ico:"💱",tag:"netestat",short:"Euro și liră contra dolar.",how:"Aceeași regulă ca Trend, dar pe EUR/USD și GBP/USD.",tf:"4 ore"},
  "15min":{ico:"⏱️",tag:"picat rău la test",short:"Robotul tău. Des și cu toți banii.",how:"Cumpără cu toți banii peste maximul ultimelor 12 ore, vinde sub minimul ultimelor 6 ore. Fără stop.",tf:"15 minute"},
+ Rapid:{ico:"🔥",tag:"picat rău la test",short:"Cumpără pe scădere, vinde repede.",how:"Când prețul a căzut brusc (RSI sub 30) cumpără cu toți banii. Vinde la revenire (RSI peste 55), la -2% sau după 24 de ore. Cam 1-2 tranzacții pe zi.",tf:"15 minute"},
  "Agent AI":{ico:"🧠",tag:"netestat",short:"Claude decide de 3 ori pe zi.",how:"La 10:37, 14:37 și 18:37 se uită la graficul de 4 ore, apoi scrie ce face și de ce. Dimineața citește și știrile.",tf:"4 ore"}};
 const API="https://www.okx.com/api/v5/market/";
 const $=id=>document.getElementById(id);
@@ -117,8 +128,8 @@ async function load15(p){const rows=new Map((c15[p]||[]).map(x=>[x[0],x])),first
 // fiecare jucător: {bani, capital, monede:{pereche:{are, mișcări}}}
 function player(name){
   const pairs=name==="Forex"?FX:PAIRS,coins={};
-  if(name==="15min"){if(!PAIRS.every(p=>c15[p]&&c15[p].length))return null;let total=0;
-    for(const p of PAIRS){const r=replay15(c15[p],START15);total+=r.money+r.qty*live[p];
+  if(name==="15min"||name==="Rapid"){if(!PAIRS.every(p=>c15[p]&&c15[p].length))return null;let total=0;
+    for(const p of PAIRS){const r=(name==="Rapid"?replayRapid(c15[p],STARTR):replay15(c15[p],START15));total+=r.money+r.qty*live[p];
       coins[p]={has:r.qty?{price:r.bought,now:live[p]*(1-COST15)**2/r.bought-1}:null,moves:r.ops,c:c15[p],tf:M15}}
     return {total,cap:2*CAP15,coins}}
   if(name==="Agent AI"){if(!decisions||!PAIRS.every(p=>candles[p]))return null;let total=CAPITAL;
