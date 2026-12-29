@@ -5,42 +5,36 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Roboții mei (bani de joacă)</title>
 <style>
-:root{--bg:#0f131a;--card:#181e28;--line:#2a3342;--txt:#e8edf5;--mut:#8c97a8;--g:#2fbf71;--r:#ef5350;--y:#f5b942}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px system-ui,sans-serif}
-.wrap{max-width:1100px;margin:auto;padding:14px;display:grid;gap:12px;grid-template-columns:2fr 1fr}
-@media(max-width:800px){.wrap{grid-template-columns:1fr}}
-.full{grid-column:1/-1}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
-h2{margin:0 0 8px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
-button{background:#232c3a;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px 14px;font:inherit;cursor:pointer}
-button.on{border-color:var(--y);color:var(--y)}button.buy{background:var(--g);border:0;color:#06210f;font-weight:700}
-button.sell{background:var(--r);border:0;color:#2a0606;font-weight:700}
-input{width:90px;background:#0f131a;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
-.big{font-size:30px;font-weight:700}.mut{color:var(--mut);font-size:13px}.g{color:var(--g)}.r{color:var(--r)}
-canvas{width:100%;height:330px;display:block}
-.item{border-top:1px solid var(--line);padding:9px 0}.badge{background:var(--y);color:#201500;border-radius:6px;padding:1px 7px;font-weight:700;font-size:12px}
-#bots{flex-wrap:wrap}
-#bots button{flex:1 1 40%;min-width:0;text-align:left;padding:8px}
-#bots .big{font-size:clamp(16px,4.6vw,28px);white-space:nowrap}
+:root{--bg:#0d1117;--card:#171d27;--line:#273041;--txt:#eef2f8;--mut:#8c97a8;--g:#2fbf71;--r:#ef5350;--y:#f5b942}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px system-ui,sans-serif}
+#app{max-width:520px;margin:auto;padding:14px 14px 40px;display:flex;flex-direction:column;gap:12px}
+header h1{margin:0;font-size:26px}header p{margin:4px 0 0;color:var(--mut)}
+.news,.card,.bot,.hold{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.news{border-left:4px solid var(--y)}
+.bot{display:flex;gap:12px;align-items:center;color:inherit;text-decoration:none;min-height:92px}
+.bot:active{transform:scale(.98);background:#1f2735}.bot.fav{border-color:var(--y)}
+.ico{font-size:28px;width:52px;height:52px;flex:none;border-radius:14px;background:#222b3a;display:grid;place-items:center}
+.mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.mid b{font-size:18px}.st{font-size:13px}
+.val{display:flex;flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap}.val b{font-size:20px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mut);margin-right:6px}.dot.on{background:var(--g)}
+.mut{color:var(--mut);font-size:13px}.g{color:var(--g)}.r{color:var(--r)}
+.top{display:flex;justify-content:space-between;align-items:center}
+button,.back{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:12px 18px;font:inherit;text-decoration:none;cursor:pointer}
+button.on{border-color:var(--y);color:var(--y)}
+.tabs{display:flex;gap:8px}.tabs button{flex:1;font-weight:700}
+.tag{background:#3a2d12;color:var(--y);border-radius:8px;padding:2px 8px;font-size:12px;font-weight:700;margin-right:6px}
+.sum{display:flex;flex-direction:column;align-items:center;gap:4px}.big{font-size:36px}
+.row{display:flex;justify-content:space-between;font-size:18px}
+.card p{margin:8px 0 0}.lvl{background:#222b3a;border-radius:10px;padding:10px}
+h2{margin:0 0 6px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.item{border-top:1px solid var(--line);padding:10px 0}
+canvas{width:100%;height:240px;display:block}
+.foot{color:var(--mut);font-size:13px;text-align:center}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="card full row sp">
-    <div class="row" id="tabs"></div>
-    <div><span class="big" id="price">...</span> <span id="chg"></span></div>
-    </div>
-  <div class="card full"><h2>Cei 4 roboți · fiecare a început cu 10.000 de joacă · apasă pe unul</h2><div class="row" id="bots"></div></div>
-  <div class="card full" id="now">Se încarcă prețurile...</div>
-  <div class="card">
-    <h2>Grafic (o bară = 4 ore) · ▲ a cumpărat · ▼ a vândut</h2>
-    <canvas id="chart"></canvas>
-  </div>
-  <div class="card"><h2>Ce are acum</h2><div id="robot"></div></div>
-  <div class="card full"><h2>Ce a făcut (ultimele mișcări)</h2><div id="msgs"></div>
-    <p class="mut">Tu nu trebuie să faci nimic. Totul e cu bani de joacă: nicio bursă conectată. Regulile au picat la test, deci nu le urma cu bani reali.</p>
-  </div>
-</div>
+<main id="app">Se încarcă…</main>
 <script>
 "use strict";
 // === LOGICA (aceeași ca în lab/semnale.py) ===
@@ -68,84 +62,154 @@ function replay(c,rule,start=400){const [en,ex,stops]=rule(c),a=atr(c),events=[]
   return {pos,events}}
 const size = p => Math.min(.005*CAPITAL/(1-p.stop/p.price), .25*CAPITAL);
 const result = (entry,price) => price*(1-FEE)/(entry*(1+FEE))-1;
+// --- robotul de 15 minute (lab/demo15.py) ---
+const M15 = 15*60*1000, START15 = 1798555500000, CAP15 = 1000, COST15 = 0.0012;
+function replay15(c,start){let money=CAP15,qty=0,bought=0;const ops=[];
+  for(let i=48;i<c.length;i++){const at=c[i][0]+M15,p=c[i][4];if(at<=start)continue;
+    if(!qty&&p>Math.max(...c.slice(i-48,i).map(x=>x[2]))){qty=money*(1-COST15)/p;money=0;bought=p;ops.push({at,kind:"CUMPĂRĂ",price:p,res:null})}
+    else if(qty&&p<Math.min(...c.slice(i-24,i).map(x=>x[3]))){money=qty*p*(1-COST15);qty=0;ops.push({at,kind:"VINDE",price:p,res:p*(1-COST15)**2/bought-1})}}
+  return {money,qty,bought,ops}}
+// --- agentul AI (lab/agent.py) ---
+function replayAgent(dec,c){let pos=null,profit=0;const closed=[];
+  const close=(at,kind,price)=>{const res=result(pos.price,price);profit+=size(pos)*res;closed.push({at,kind,price,res});pos=null};
+  const stop=until=>{for(const [ts,o,,low] of c)if(pos&&pos.ts<=ts&&ts+H4<=until&&low<=pos.stop)close(ts+H4,"STOP",Math.min(o,pos.stop))};
+  for(const d of [...dec].sort((a,b)=>a.ts-b.ts)){stop(d.ts);
+    if(d.action==="buy"&&!pos)pos=d;else if(d.action==="sell"&&pos)close(d.ts,"VINDE",d.price)}
+  stop(Infinity);return {pos,profit,closed}}
 // === SFÂRȘITUL LOGICII ===
 
-const PAIRS=["BTC-EUR","ETH-EUR"], FX=["EURUSD","GBPUSD"], RULES=[["Trend",trend,"urmează direcția"],["Spargere",breakout,"cumpără la un nou maxim"],["Elan",elan,"cumpără după o bară mare în sus"],["Forex",trend,"EUR/USD și GBP/USD, urmează direcția"]];
+const PAIRS=["BTC-EUR","ETH-EUR"], FX=["EURUSD","GBPUSD"];
+const BOTS={
+ Trend:{ico:"📈",tag:"picat la test",short:"Merge cu direcția. Rar.",how:"Cumpără când media scurtă trece peste media lungă. Vinde când trece înapoi sau la stop.",tf:"4 ore"},
+ Spargere:{ico:"🚀",tag:"picat la test",short:"Cumpără la un nou maxim.",how:"Cumpără când prețul trece de cel mai mare preț din ultimele 8 zile. Vinde sub minimul ultimelor 4 zile sau la stop.",tf:"4 ore"},
+ Elan:{ico:"⚡",tag:"picat la test",short:"Cumpără după o bară mare în sus.",how:"Așteaptă o urcare bruscă și mare. Foarte rar.",tf:"4 ore"},
+ Forex:{ico:"💱",tag:"netestat",short:"Euro și liră contra dolar.",how:"Aceeași regulă ca Trend, dar pe EUR/USD și GBP/USD.",tf:"4 ore"},
+ "15min":{ico:"⏱️",tag:"picat rău la test",short:"Robotul tău. Des și cu toți banii.",how:"Cumpără cu toți banii peste maximul ultimelor 12 ore, vinde sub minimul ultimelor 6 ore. Fără stop.",tf:"15 minute"},
+ "Agent AI":{ico:"🧠",tag:"netestat",short:"Claude decide o dată pe zi.",how:"Se uită la grafic și la știri, apoi scrie ce face și de ce.",tf:"o zi"}};
 const API="https://www.okx.com/api/v5/market/";
 const $=id=>document.getElementById(id);
-const eur=x=>Math.round(x).toLocaleString("ro-RO")+" €";
+const num=x=>Math.round(x).toLocaleString("ro-RO");
 const coin=p=>FX.includes(p)?p.slice(0,3)+"/"+p.slice(3):p.split("-")[0];
-const price=(p,x)=>FX.includes(p)?x.toFixed(4)+" $":eur(x);
-const money=(n,x)=>Math.round(x).toLocaleString("ro-RO")+(n==="Forex"?" $":" €");
-const pairsOf=n=>n==="Forex"?FX:PAIRS;
-const pct=x=>`<span class="${x>=0?"g":"r"}">${x>=0?"+":""}${(100*x).toFixed(1)}%</span>`;
+const price=(p,x)=>FX.includes(p)?x.toFixed(4)+" $":num(x)+" €";
+const pct=x=>`<span class="${x>0.00005?"g":x<-0.00005?"r":"mut"}">${x>0.00005?"+":""}${(100*x).toFixed(1)}%</span>`;
 const when=t=>new Date(t).toLocaleString("ro-RO",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
-const WHAT={"CUMPĂRĂ":["🟢","a cumpărat"],"VINDE":["🔴","a vândut"],"STOP":["🛑","a vândut la stop (limita de pierdere)"]};
-let pair=PAIRS[0], who="Trend", candles={}, live={}, lastCandles=0, error="";
+const WHAT={"CUMPĂRĂ":["🟢","a cumpărat"],"VINDE":["🔴","a vândut"],"STOP":["🛑","a vândut la stop"]};
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
+let candles={},live={},c15={},decisions=null,lastCandles=0,error="",pair=null;
+let fav=localStorage.getItem("fav")||"";
 
-async function get(url){const r=await fetch(API+url);const j=await r.json();if(j.code!=="0")throw Error(j.msg);return j.data}
+async function get(path){const r=await fetch(API+path);const j=await r.json();if(j.code!=="0")throw Error(j.msg);return j.data}
 async function loadCandles(p){const rows={};let after="";
   for(let n=0;n<4;n++){const d=await get(`candles?instId=${p}&bar=4H&limit=300${after}`);if(!d.length)break;
     for(const r of d)rows[r[0]]=[...r.slice(0,6).map(Number),r[8]==="1"];after="&after="+d[d.length-1][0]}
   return Object.values(rows).sort((a,b)=>a[0]-b[0])}
-
-// Kraken: cel mult 720 de lumânări; ultima e cea în curs (prețul de acum)
 async function loadFx(p){const r=await fetch(`https://api.kraken.com/0/public/OHLC?pair=${p}&interval=240`);const j=await r.json();
   if(j.error.length)throw Error(j.error[0]);const rows=Object.entries(j.result).find(([k])=>k!=="last")[1];
   return rows.map(x=>{const t=x[0]*1000;return [t,+x[1],+x[2],+x[3],+x[4],+x[6],t+H4<=Date.now()]})}
+// prima dată tot istoricul de la pornire, apoi doar ultima pagină
+async function load15(p){const rows=new Map((c15[p]||[]).map(x=>[x[0],x])),first=START15-60*M15;
+  let after="",full=!rows.size;
+  for(;;){const d=await get(`${full?"history-candles":"candles"}?instId=${p}&bar=15m&limit=100${after}`);
+    for(const r of d)if(r[8]==="1")rows.set(+r[0],r.slice(0,5).map(Number));
+    if(!full||!d.length||+d[d.length-1][0]<=first)break;after="&after="+d[d.length-1][0];await new Promise(z=>setTimeout(z,120))}
+  c15[p]=[...rows.values()].filter(x=>x[0]>=first).sort((a,b)=>a[0]-b[0])}
 
-function robot(){const score=Object.fromEntries(RULES.map(r=>[r[0],CAPITAL]));const list=[],moves=[];
-  for(const p of [...PAIRS,...FX]){if(!candles[p])continue;const c=candles[p].filter(x=>x[6]);
-    for(const [name,rule,desc] of RULES){if(!pairsOf(name).includes(p))continue;const {pos,events}=replay(c,rule,name==="Forex"?200:400);
-      for(const e of events){if(e.kind!=="CUMPĂRĂ"&&e.pos.ts+H4>=START)score[name]+=size(e.pos)*result(e.pos.price,e.price);
-        moves.push({...e,pair:p,name,at:c[e.i][0]+H4})}
-      if(pos&&pos.ts+H4>=START)score[name]+=size(pos)*result(pos.price,live[p]);
-      list.push({pair:p,name,desc,pos,events})}}
-  moves.sort((a,b)=>b.at-a.at);return {score,list,moves}}
+// fiecare jucător: {bani, capital, monede:{pereche:{are, mișcări}}}
+function player(name){
+  const pairs=name==="Forex"?FX:PAIRS,coins={};
+  if(name==="15min"){if(!PAIRS.every(p=>c15[p]&&c15[p].length))return null;let total=0;
+    for(const p of PAIRS){const r=replay15(c15[p],START15);total+=r.money+r.qty*live[p];
+      coins[p]={has:r.qty?{price:r.bought,now:live[p]*(1-COST15)**2/r.bought-1}:null,moves:r.ops,c:c15[p],tf:M15}}
+    return {total,cap:2*CAP15,coins}}
+  if(name==="Agent AI"){if(!decisions||!PAIRS.every(p=>candles[p]))return null;let total=CAPITAL;
+    for(const p of PAIRS){const c=candles[p].filter(x=>x[6]),mine=decisions.filter(d=>d.pair===p),r=replayAgent(mine,c);total+=r.profit;
+      let has=null;if(r.pos){const res=result(r.pos.price,live[p]);total+=size(r.pos)*res;has={price:r.pos.price,stop:r.pos.stop,now:res}}
+      const moves=r.closed.filter(m=>m.kind==="STOP");
+      for(const d of mine)moves.push({at:d.ts,kind:{buy:"CUMPĂRĂ",sell:"VINDE",hold:"AȘTEAPTĂ"}[d.action],price:d.price,why:d.why});
+      moves.sort((a,b)=>a.at-b.at);coins[p]={has,moves,c,tf:H4}}
+    return {total,cap:CAPITAL,coins}}
+  const rule={Trend:trend,Spargere:breakout,Elan:elan,Forex:trend}[name];
+  if(!pairs.every(p=>candles[p]&&live[p]))return null;let total=CAPITAL;
+  for(const p of pairs){const c=candles[p].filter(x=>x[6]),{pos,events}=replay(c,rule,name==="Forex"?200:400),moves=[];
+    for(const e of events){const counted=e.pos.ts+H4>=START,res=e.kind==="CUMPĂRĂ"?null:result(e.pos.price,e.price);
+      if(res!==null&&counted)total+=size(e.pos)*res;moves.push({at:c[e.i][0]+H4,kind:e.kind,price:e.price,res,old:c[e.i][0]+H4<START})}
+    let has=null;if(pos){const res=result(pos.price,live[p]);if(pos.ts+H4>=START)total+=size(pos)*res;
+      has={price:pos.price,stop:pos.stop,now:res,old:pos.ts+H4<START}}
+    coins[p]={has,moves,c,tf:H4}}
+  return {total,cap:CAPITAL,coins}}
 
-function draw(bot){const cv=$("chart"),d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*d;cv.height=h*d;
-  const g=cv.getContext("2d");g.scale(d,d);const all=candles[pair],c=all.slice(-Math.max(40,Math.floor(w/7))),off=all.length-c.length;
-  const open=bot.list.filter(s=>s.pair===pair&&s.name===who&&s.pos);
-  const hi=Math.max(...c.map(x=>x[2])),lo=Math.min(...c.map(x=>x[3]),...open.map(s=>s.pos.stop)),W=w-62,step=W/c.length;
-  const y=v=>18+(hi-v)/(hi-lo||1)*(h-36);g.font="12px system-ui";
-  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4;g.strokeStyle="#2a3342";g.beginPath();g.moveTo(0,y(v));g.lineTo(W,y(v));g.stroke();g.fillStyle="#8c97a8";g.fillText(FX.includes(pair)?v.toFixed(4):Math.round(v),W+6,y(v)+4)}
-  c.forEach((x,i)=>{const m=i*step+step/2,up=x[4]>=x[1];g.strokeStyle=g.fillStyle=up?"#2fbf71":"#ef5350";
+const money=(n,x)=>num(x)+(n==="Forex"?" $":" €");
+function status(pl){const h=Object.entries(pl.coins).filter(([,v])=>v.has).map(([p])=>coin(p));
+  return h.length?`<span class="dot on"></span>are ${h.join(", ")}`:`<span class="dot"></span>așteaptă`}
+
+function home(){
+  const list=Object.keys(BOTS).map(n=>({n,pl:player(n)}));
+  list.sort((a,b)=>(b.n===fav)-(a.n===fav)||((b.pl?b.pl.total/b.pl.cap:0)-(a.pl?a.pl.total/a.pl.cap:0)));
+  let hold="";
+  if(PAIRS.every(p=>candles[p]&&live[p])){const r=PAIRS.map(p=>{const c=candles[p].find(x=>x[0]+H4>=START);return live[p]/c[1]-1});
+    hold=`<div class="hold">🧍 Dacă doar țineai BTC și ETH de la start: <b>${pct((r[0]+r[1])/2)}</b></div>`}
+  const news=list.flatMap(({n,pl})=>pl?Object.entries(pl.coins).flatMap(([p,v])=>v.moves.filter(m=>m.kind!=="AȘTEAPTĂ"&&Date.now()-m.at<864e5&&!m.old).map(m=>({...m,n,p}))):[]).sort((a,b)=>b.at-a.at)[0];
+  return `<header><h1>Roboții mei</h1><p>Bani de joacă. Apasă pe unul.</p></header>
+   <div class="news">${news?`${WHAT[news.kind][0]} <b>${news.n}</b> ${WHAT[news.kind][1]} ${coin(news.p)} la ${price(news.p,news.price)} · ${when(news.at)}`:"😴 Nimic nou în ultimele 24 de ore."}</div>
+   ${list.map(({n,pl})=>{const b=BOTS[n];return `<a class="bot${n===fav?" fav":""}" href="#${encodeURIComponent(n)}">
+     <span class="ico">${b.ico}</span>
+     <span class="mid"><b>${n}${n===fav?" ⭐":""}</b><span class="mut">${b.short}</span><span class="st">${pl?status(pl):"se încarcă…"}</span></span>
+     <span class="val">${pl?`<b>${pct(pl.total/pl.cap-1)}</b><span class="mut">${money(n,pl.total)}</span>`:""}</span></a>`}).join("")}
+   ${hold}<p class="foot">Nimic nu e conectat la o bursă. Nicio regulă n-a trecut testele: nu le urma cu bani reali.</p>`}
+
+function detail(n){
+  const b=BOTS[n],pl=player(n),pairs=n==="Forex"?FX:PAIRS;
+  if(!pairs.includes(pair))pair=pairs[0];
+  let h=`<div class="top"><a class="back" href="#">‹ Toți</a><button id="fav" class="${n===fav?"on":""}">${n===fav?"⭐ Ales":"☆ Alege-l"}</button></div>
+    <header><h1>${b.ico} ${n}</h1><p><span class="tag">${b.tag}</span> se uită la ${b.tf}</p></header>`;
+  if(!pl)return h+`<div class="card">${n==="Agent AI"&&!decisions?"Nu am găsit deciziile agentului.":"Se încarcă…"}</div>`;
+  const v=pl.coins[pair];
+  h+=`<div class="card sum"><span class="mut">Are acum</span><b class="big">${money(n,pl.total)}</b><span>${pct(pl.total/pl.cap-1)} <span class="mut">din ${money(n,pl.cap)}</span></span></div>
+    <div class="tabs">${pairs.map(p=>`<button data-p="${p}" class="${p===pair?"on":""}">${coin(p)}</button>`).join("")}</div>
+    <div class="card"><div class="row"><b>${coin(pair)}</b><b>${price(pair,live[pair])}</b></div>`;
+  if(v.has)h+=`<p>✅ A cumpărat la <b>${price(pair,v.has.price)}</b>, acum ${pct(v.has.now)}${v.has.old?' <span class="mut">(de dinainte de start, nu se numără)</span>':""}</p>${v.has.stop?`<p class="mut">Vinde dacă scade la ${price(pair,v.has.stop)}.</p>`:""}`;
+  else h+=`<p>😴 Nu are nimic.</p>`;
+  if(n==="15min"||n==="Spargere"){const bars=v.c.filter(x=>x.length<7||x[6]),up=Math.max(...bars.slice(-48).map(x=>x[2])),dn=Math.min(...bars.slice(-24).map(x=>x[3]));
+    h+=v.has?`<p class="lvl">🔴 Vinde dacă o bară se închide sub <b>${price(pair,dn)}</b> <span class="mut">(${pct(dn/live[pair]-1)})</span></p>`
+      :`<p class="lvl">🟢 Cumpără dacă o bară se închide peste <b>${price(pair,up)}</b> <span class="mut">(${pct(up/live[pair]-1)} de aici)</span></p>`}
+  h+=`</div><div class="card"><canvas id="chart"></canvas><p class="mut">▲ a cumpărat · ▼ a vândut</p></div>
+    <div class="card"><h2>Ce a făcut</h2>${v.moves.slice(-12).reverse().map(m=>`<div class="item">${(WHAT[m.kind]||["⏸","a așteptat"])[0]} <b>${(WHAT[m.kind]||["⏸","a așteptat"])[1]}</b> la ${price(pair,m.price)}
+      ${m.res!=null?pct(m.res):""}<div class="mut">${when(m.at)}${m.old?" · înainte de start":""}${m.why?" · "+esc(m.why):""}</div></div>`).join("")||'<p class="mut">Încă nimic.</p>'}</div>
+    <div class="card"><h2>Cum gândește</h2><p>${b.how}</p></div>`;
+  return h}
+
+function draw(n){const cv=$("chart"),pl=player(n);if(!cv||!pl)return;const v=pl.coins[pair];
+  const d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*d;cv.height=h*d;const g=cv.getContext("2d");g.scale(d,d);
+  const c=v.c.slice(-Math.max(30,Math.floor((w-58)/6))),lines=v.has?[[v.has.price,"#5aa9ff","cumpărat"],...(v.has.stop?[[v.has.stop,"#ef5350","stop"]]:[])]:[];
+  const hi=Math.max(...c.map(x=>x[2]),...lines.map(l=>l[0])),lo=Math.min(...c.map(x=>x[3]),...lines.map(l=>l[0])),W=w-58,step=W/c.length;
+  const y=val=>18+(hi-val)/(hi-lo||1)*(h-36);g.font="11px system-ui";
+  for(let i=0;i<=3;i++){const val=lo+(hi-lo)*i/3;g.strokeStyle="#2a3342";g.beginPath();g.moveTo(0,y(val));g.lineTo(W,y(val));g.stroke();g.fillStyle="#8c97a8";g.fillText(FX.includes(pair)?val.toFixed(4):Math.round(val),W+5,y(val)+4)}
+  c.forEach((x,i)=>{const m=i*step+step/2;g.strokeStyle=g.fillStyle=x[4]>=x[1]?"#2fbf71":"#ef5350";
     g.beginPath();g.moveTo(m,y(x[2]));g.lineTo(m,y(x[3]));g.stroke();g.fillRect(m-step*.35,y(Math.max(x[1],x[4])),step*.7,Math.max(1,Math.abs(y(x[1])-y(x[4]))))});
-  for(const s of bot.list.filter(s=>s.pair===pair&&s.name===who))for(const e of s.events){const i=e.i-off;if(i<0)continue;const m=i*step+step/2,b=e.kind==="CUMPĂRĂ";
-    g.fillStyle=b?"#f5b942":"#c58cff";g.fillText(b?"▲":"▼",m-5,b?y(c[i][3])+14:y(c[i][2])-5)}
-  for(const s of open)for(const [v,col,label] of [[s.pos.price,"#5aa9ff","cumpărat"],[s.pos.stop,"#ef5350","stop"]]){
-    g.strokeStyle=g.fillStyle=col;g.setLineDash([5,4]);g.beginPath();g.moveTo(0,y(v));g.lineTo(W,y(v));g.stroke();g.setLineDash([]);g.fillText(label,4,y(v)-4)}}
+  g.font="13px system-ui";
+  for(const mv of v.moves){if(mv.kind==="AȘTEAPTĂ")continue;const i=c.findIndex(x=>mv.at>x[0]&&mv.at<=x[0]+v.tf);if(i<0)continue;const buy=mv.kind==="CUMPĂRĂ";
+    g.fillStyle=buy?"#f5b942":"#c58cff";g.fillText(buy?"▲":"▼",i*step+step/2-5,buy?y(c[i][3])+14:y(c[i][2])-5)}
+  for(const [val,col,label] of lines){g.strokeStyle=g.fillStyle=col;g.setLineDash([5,4]);g.beginPath();g.moveTo(0,y(val));g.lineTo(W,y(val));g.stroke();g.setLineDash([]);g.fillText(label,4,y(val)-4)}}
 
-function render(){
-  if(!pairsOf(who).includes(pair))pair=pairsOf(who)[0];
-  $("tabs").innerHTML=pairsOf(who).map(p=>`<button data-p="${p}" class="${p===pair?"on":""}">${coin(p)}</button>`).join("");
-  if(!PAIRS.every(p=>candles[p]&&live[p])){$("now").textContent=error||"Se încarcă prețurile...";return}
-  const bot=robot(),c=candles[pair];
-  if(!c){$("now").textContent="Nu pot lua prețurile forex acum.";$("price").textContent="–";$("chg").innerHTML="";$("robot").innerHTML=$("msgs").innerHTML="";$("chart").width=0}
-  if(c){$("price").textContent=price(pair,live[pair]);$("chg").innerHTML=pct(live[pair]/c[c.length-7][4]-1)+' <span class="mut">24h</span>'}
-  $("bots").innerHTML=RULES.map(([n,,d])=>`<button data-r="${n}" class="${n===who?"on":""}">🤖 ${n}<br><span class="big">${money(n,bot.score[n])}</span><br><span class="mut">${d}</span></button>`).join("");
-  if(!c)return;
-  const n=bot.moves.find(m=>Date.now()-m.at<24*3600*1000);
-  $("now").innerHTML=(error?`<div class="r">${error}</div>`:"")+(n?`<span class="badge">NOU</span> ${WHAT[n.kind][0]} Robotul ${n.name} ${WHAT[n.kind][1]} ${coin(n.pair)} la ${price(n.pair,n.price)} · ${when(n.at)}`
-    :"😴 <b>Nimic nou în ultimele 24 de ore.</b> <span class='mut'>Roboții așteaptă.</span>");
-  $("robot").innerHTML=bot.list.filter(s=>s.name===who).map(s=>`<div class="item"><b>${coin(s.pair)}</b><br>`+(s.pos?
-    `Are: cumpărat la ${price(s.pair,s.pos.price)}, acum ${pct(result(s.pos.price,live[s.pair]))}<div class="mut">Vinde dacă scade la ${price(s.pair,s.pos.stop)}${s.pos.ts+H4<START?" · cumpărat înainte de start, nu se numără la bani":""}</div>`
-    :`<span class="mut">Nu are nimic. Așteaptă.</span>`)+"</div>").join("");
-  $("msgs").innerHTML=bot.moves.filter(m=>m.name===who).slice(0,10).map(m=>`<div class="item">${WHAT[m.kind][0]} ${when(m.at)} · ${WHAT[m.kind][1]} <b>${coin(m.pair)}</b> la ${price(m.pair,m.price)} <span class="mut">(${m.kind==="CUMPĂRĂ"?"":(100*result(m.pos.price,m.price)).toFixed(1)+"%"}${m.at<START?(m.kind==="CUMPĂRĂ"?"":" ")+"înainte de start":""})</span></div>`).join("");
-  draw(bot)}
+const current=()=>{const n=decodeURIComponent(location.hash.slice(1));return BOTS[n]?n:""};
+function render(){const n=current();
+  $("app").innerHTML=(error?`<div class="news r">${error}</div>`:"")+(n?detail(n):home());if(n)draw(n)}
 
 async function tick(){try{
     const stale=Date.now()-lastCandles>120000;
     for(const p of PAIRS){live[p]=Number((await get("ticker?instId="+p))[0].last);if(stale)candles[p]=await loadCandles(p)}
-    if(stale)lastCandles=Date.now();error=""
-    for(const p of FX){try{candles[p]=await loadFx(p);live[p]=candles[p][candles[p].length-1][4]}catch(e){}}
-  }catch(e){error="Nu pot lua prețurile acum. Verifică internetul; încerc din nou."}
-  render();setTimeout(tick,15000)}
+    for(const p of FX){try{if(stale){candles[p]=await loadFx(p);live[p]=candles[p][candles[p].length-1][4]}}catch(e){}}
+    if(stale){try{decisions=await (await fetch("decizii.json?t="+Date.now())).json()}catch(e){}}
+    error="";render();
+    if(stale){for(const p of PAIRS)await load15(p);lastCandles=Date.now()}
+  }catch(e){error="Nu pot lua prețurile acum. Încerc din nou."}
+  render();setTimeout(tick,20000)}
 
-$("bots").onclick=e=>{const b=e.target.closest("[data-r]");if(b){who=b.dataset.r;render()}};
-$("tabs").onclick=e=>{if(e.target.dataset.p){pair=e.target.dataset.p;render()}};
+$("app").onclick=e=>{const p=e.target.closest("[data-p]");if(p){pair=p.dataset.p;render()}
+  if(e.target.closest("#fav")){const n=current();fav=fav===n?"":n;localStorage.setItem("fav",fav);render()}};
+addEventListener("hashchange",()=>{render();scrollTo(0,0)});
 addEventListener("resize",render);
-tick();
+render();tick();
 </script>
 </body>
 </html>

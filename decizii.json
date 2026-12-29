@@ -1,0 +1,30 @@
+[
+ {
+  "ts": 1798473426284,
+  "pair": "BTC-EUR",
+  "action": "hold",
+  "price": 45480.0,
+  "why": "Scade azi (-2,5%) si e sub media scurta de 4h, desi in 7 zile a urcat. Nu cumpar in scadere, astept sa revina."
+ },
+ {
+  "ts": 1798473426284,
+  "pair": "ETH-EUR",
+  "action": "hold",
+  "price": 1443.52,
+  "why": "Scade azi (-3,4%), sub media scurta de 4h; media lunga inca tine. Astept o directie mai clara."
+ },
+ {
+  "ts": 1798533473590,
+  "pair": "BTC-EUR",
+  "action": "hold",
+  "price": 45566.0,
+  "why": "Grafic: sub media de 200 zile, care coboară; pe 3 luni -38%. Conditia de cumparare nu e indeplinita. Stiri: nimic sigur de azi."
+ },
+ {
+  "ts": 1798533473590,
+  "pair": "ETH-EUR",
+  "action": "hold",
+  "price": 1461.61,
+  "why": "Grafic: sub media de 200 zile, care coboară; pe 3 luni -38%. Nu cumpar. Stiri: nimic sigur de azi care sa schimbe ceva."
+ }
+]
