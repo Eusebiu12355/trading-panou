@@ -40,5 +40,19 @@
   "action": "hold",
   "price": 1485.8,
   "why": "4h: urcă, dar vine maximul de 1.518 (+2%), cam mic față de stop și taxe. Zilnic încă în scădere. Aștept."
+ },
+ {
+  "ts": 1798634279047,
+  "pair": "BTC-EUR",
+  "action": "hold",
+  "price": 45848.6,
+  "why": "4h: urcă puțin, peste medii, dar tot în interval (44.600-47.400). Nicio ieșire clară. Aștept."
+ },
+ {
+  "ts": 1798634279047,
+  "pair": "ETH-EUR",
+  "action": "hold",
+  "price": 1486.13,
+  "why": "4h: 1.487, peste medii, sub maximul de 1.518. Puțin loc de urcat față de stop. Aștept să treacă peste."
  }
 ]
