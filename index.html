@@ -89,18 +89,16 @@ function replayBinar(c){let profit=0,pending=0;const bets=[];
     if(i+1===c.length){pending=side;break}
     const won=(c[i+1][4]/p-1)*side>0.0002;profit+=won?16:-20;bets.push({at:c[i+1][0]+M15,a:p,b:c[i+1][4],gain:won?16:-20,kind:won?"CÂȘTIGAT":"PIERDUT",price:p,res:null,old:false,side})}
   return {profit,bets,pending}}
-// --- forex cu levier (lab/levier.py) ---
-const DAYMS = 86400000, STARTL = 1798588800000, LEV = 10;
-function replayLevier(c,now){let money=5000,held=0,entry=0,open=5000;const trades=[],moves=[],s=rsi(c.map(x=>x[4]));let pos=0;
-  const sig=s.map((v,i)=>{if(i<14)return 0;if(v<30)pos=1;else if(v>70)pos=-1;else if((pos===1&&v>50)||(pos===-1&&v<50))pos=0;return pos});
-  for(let i=14;i<c.length;i++){if(c[i][0]+DAYMS<STARTL)continue;const side=sig[i],p=c[i][4],last=i+1===c.length;
-    if(side!==held&&held){const closed=money*(1-LEV*0.0001);trades.push({at:c[i][0]+DAYMS,a:entry,b:p,gain:closed-open})}
-    money*=1-LEV*0.0001*Math.abs(side-held);
-    if(side!==held){if(side)open=money/(1-LEV*0.0001);moves.push({at:c[i][0]+DAYMS,kind:side>0?"URCĂ":side<0?"COBOARĂ":"ÎNCHIDE",price:p,res:null});held=side;entry=p}
-    if(!side)continue;const worst=(last?now:c[i+1][side>0?3:2])/p-1;
-    if(1+side*worst*LEV<=LEV/60){money*=LEV/60;held=0;trades.push({at:c[i][0]+DAYMS,a:p,b:p*(1+worst),gain:money-open});moves.push({at:c[i][0]+DAYMS,kind:"ÎNCHIDE",price:p*(1+worst),res:null});continue}
-    money*=Math.max(0,1+side*((last?now:c[i+1][4])/p-1)*LEV-(last?0:0.00005*LEV))}
-  return {money,held,entry,open,moves,trades}}
+// --- forex și levier pe 15 minute (lab/fx15.py) ---
+const STARTF = 1798672500000, FXBOTS = {Forex:[1,{EURUSD:5000,GBPUSD:5000}],Levier:[10,{EURUSD:4846.29,GBPUSD:4866.92}]};
+function replayFx(c,lev,capital){let money=capital,side=0,entry=0,put=0,age=0;const trades=[];
+  const value=p=>Math.max(0,put*(1+lev*(side*(p/entry-1)-0.0002)));
+  for(let i=19;i<c.length;i++){const at=c[i][0]+M15,p=c[i][4];if(at<=STARTF)continue;
+    const w=c.slice(i-19,i+1).map(x=>x[4]),m=w.reduce((a,b)=>a+b,0)/20,sd=Math.sqrt(w.reduce((a,b)=>a+(b-m)**2,0)/20);
+    if(side){age++;if(side*(p-m)>=0||side*(p/entry-1)<=-0.005||age>=96){money=value(p);trades.push({at,a:entry,b:p,gain:money-put,side});side=0}}
+    else if(p>m+2*sd||p<m-2*sd){side=p>m?-1:1;entry=p;put=money;age=0}}
+  if(side)money=value(c[c.length-1][4]);
+  return {money,side,entry,put,trades}}
 // --- agentul AI (lab/agent.py) ---
 function replayAgent(dec,c){let pos=null,profit=0;const closed=[];
   const close=(at,kind,price)=>{const res=result(pos.price,price);profit+=size(pos)*res;closed.push({at,kind,price,res});pos=null};
@@ -115,11 +113,11 @@ const BOTS={
  Trend:{ico:"📈",tag:"picat la test",short:"Merge cu direcția. Rar.",how:"Cumpără când media scurtă trece peste media lungă. Vinde când trece înapoi sau la stop.",tf:"4 ore"},
  Spargere:{ico:"🚀",tag:"picat la test",short:"Cumpără la un nou maxim.",how:"Cumpără când prețul trece de cel mai mare preț din ultimele 8 zile. Vinde sub minimul ultimelor 4 zile sau la stop.",tf:"4 ore"},
  Elan:{ico:"⚡",tag:"picat la test",short:"Cumpără după o bară mare în sus.",how:"Așteaptă o urcare bruscă și mare. Foarte rar.",tf:"4 ore"},
- Forex:{ico:"💱",tag:"netestat",short:"Euro și liră contra dolar.",how:"Aceeași regulă ca Trend, dar pe EUR/USD și GBP/USD.",tf:"4 ore"},
+ Forex:{ico:"💱",tag:"netestat",short:"Euro și liră, des.",how:"Când prețul sare prea sus sau prea jos, pariază că revine la medie. Iese la medie, la 0,5% pierdere sau după 24 de ore. Cost 0,01% pe parte.",tf:"15 minute"},
  "15min":{ico:"⏱️",tag:"picat rău la test",short:"Robotul tău. Des și cu toți banii.",how:"Cumpără cu toți banii peste maximul ultimelor 12 ore, vinde sub minimul ultimelor 6 ore. Fără stop.",tf:"15 minute"},
  Rapid:{ico:"🔥",tag:"picat rău la test",short:"Cumpără pe scădere, vinde repede.",how:"Când prețul a căzut brusc (RSI sub 30) cumpără cu toți banii. Vinde la revenire (RSI peste 55), la -2% sau după 24 de ore. Cam 1-2 tranzacții pe zi.",tf:"15 minute"},
  Binar:{ico:"🎲",tag:"interzis în UE pentru oameni obișnuiți",short:"Pariu: urcă sau coboară în 15 min.",how:"Când prețul sare prea sus, pariază că următoarea bară coboară, și invers. 20 € pe pariu, câștig 80%. Pe trecut: 57% ghicite (sub 56% pierzi). Neverificat la un broker adevărat.",tf:"15 minute"},
- Levier:{ico:"💣",tag:"picat la test",short:"Forex cu levier x10.",how:"Pe EUR/USD și GBP/USD: pariază pe revenire când prețul a mers prea mult într-o parte. Orice mișcare se înmulțește cu 10. Intră rar: poate sta săptămâni.",tf:"o zi"},
+ Levier:{ico:"💣",tag:"netestat · pierderile se înmulțesc",short:"Forex cu levier x10, des.",how:"Aceeași regulă ca Forex, dar cu levier x10: câștigul, pierderea și taxa sunt de 10 ori mai mari. A pornit de la suma la care ajunsese varianta veche (9.713 $).",tf:"15 minute"},
  "Agent AI":{ico:"🧠",tag:"netestat",short:"Claude decide de 3 ori pe zi.",how:"La 10:37, 14:37 și 18:37 se uită la graficul de 4 ore, apoi scrie ce face și de ce. Dimineața citește și știrile.",tf:"4 ore"}};
 const API="https://www.okx.com/api/v5/market/";
 const $=id=>document.getElementById(id);
@@ -138,9 +136,11 @@ async function loadCandles(p){const rows={};let after="";
   for(let n=0;n<4;n++){const d=await get(`candles?instId=${p}&bar=4H&limit=300${after}`);if(!d.length)break;
     for(const r of d)rows[r[0]]=[...r.slice(0,6).map(Number),r[8]==="1"];after="&after="+d[d.length-1][0]}
   return Object.values(rows).sort((a,b)=>a[0]-b[0])}
-async function loadFx(p){const r=await fetch(`https://api.kraken.com/0/public/OHLC?pair=${p}&interval=240`);const j=await r.json();
-  if(j.error.length)throw Error(j.error[0]);const rows=Object.entries(j.result).find(([k])=>k!=="last")[1];
-  return rows.map(x=>{const t=x[0]*1000;return [t,+x[1],+x[2],+x[3],+x[4],+x[6],t+H4<=Date.now()]})}
+async function loadFx(p){const r=await (await fetch(`https://api.kraken.com/0/public/OHLC?pair=${p}&interval=15`)).json();
+  if(r.error.length)throw Error(r.error[0]);const rows=Object.entries(r.result).find(([k])=>k!=="last")[1];
+  let old={};try{old=await (await fetch("fx15.json?t="+Date.now())).json()}catch(e){}
+  const all=new Map((old[p]||[]).map(x=>[x[0],x]));for(const x of rows.slice(0,-1))all.set(x[0]*1000,[x[0]*1000,+x[1],+x[2],+x[3],+x[4]]);
+  return [[...all.values()].filter(x=>x[0]>=STARTF-40*M15).sort((a,b)=>a[0]-b[0]),+rows[rows.length-1][4]]}
 // prima dată tot istoricul de la pornire, apoi doar ultima pagină
 async function load15(p){const rows=new Map((c15[p]||[]).map(x=>[x[0],x])),first=START15-60*M15;
   let after="",full=!rows.size;
@@ -151,14 +151,16 @@ async function load15(p){const rows=new Map((c15[p]||[]).map(x=>[x[0],x])),first
 
 // fiecare jucător: {bani, capital, monede:{pereche:{are, mișcări}}}
 function player(name){
-  const pairs=name==="Forex"||name==="Levier"?FX:PAIRS,coins={};
+  const pairs=FXBOTS[name]?FX:PAIRS,coins={};
   if(name==="Binar"){if(!PAIRS.every(p=>c15[p]&&c15[p].length))return null;let total=2000;
     for(const p of PAIRS){const r=replayBinar(c15[p]);total+=r.profit;
-      coins[p]={trades:r.bets,has:null,note:r.pending?`Pariu în curs: ${r.pending>0?"urcă":"coboară"}`:`${r.bets.filter(b=>b.kind==="CÂȘTIGAT").length} câștigate din ${r.bets.length}`,moves:r.bets,c:c15[p],tf:M15}}
+      coins[p]={trades:r.bets,busy:!!r.pending,has:null,note:r.pending?`Pariu în curs: ${r.pending>0?"urcă":"coboară"}`:`${r.bets.filter(b=>b.kind==="CÂȘTIGAT").length} câștigate din ${r.bets.length}`,moves:r.bets,c:c15[p],tf:M15}}
     return {total,cap:2000,coins}}
-  if(name==="Levier"){if(!FX.every(p=>fxd[p]))return null;let total=0;
-    for(const p of FX){const [c,now]=fxd[p],r=replayLevier(c,now);total+=r.money;
-      coins[p]={trades:r.trades,open:r.held?r.money-r.open:0,has:null,note:r.held?`Pariază pe ${r.held>0?"urcare":"coborâre"} de la ${price(p,r.entry)}`:"Fără poziție",moves:r.moves,c,tf:DAYMS}}
+  if(FXBOTS[name]){if(!FX.every(p=>fxd[p]&&live[p]))return null;const [lev,cap]=FXBOTS[name];let total=0;
+    for(const p of FX){const r=replayFx(fxd[p],lev,cap[p]);total+=r.money;
+      const moves=r.trades.map(t=>({at:t.at,kind:"ÎNCHIDE",price:t.b,res:null,old:false}));
+      const before=name==="Levier"?[{at:STARTF,a:p==="EURUSD"?1.0625:1.2730,b:p==="EURUSD"?1.05941:1.26984,gain:cap[p]-5000}]:[];
+      coins[p]={trades:[...before,...r.trades],busy:!!r.side,open:r.side?r.money-r.put:0,has:null,note:r.side?`Pariază pe ${r.side>0?"urcare":"coborâre"} de la ${price(p,r.entry)}`:"Fără poziție, așteaptă un salt",moves,c:fxd[p],tf:M15}}
     return {total,cap:10000,coins}}
   if(name==="15min"||name==="Rapid"){if(!PAIRS.every(p=>c15[p]&&c15[p].length))return null;let total=0;
     for(const p of PAIRS){const r=(name==="Rapid"?replayRapid(c15[p],STARTR):replay15(c15[p],START15));total+=r.money+r.qty*live[p]*(1-COST15);
@@ -172,9 +174,9 @@ function player(name){
       for(const d of mine)moves.push({at:d.ts,kind:{buy:"CUMPĂRĂ",sell:"VINDE",hold:"AȘTEAPTĂ"}[d.action],price:d.price,why:d.why});
       moves.sort((a,b)=>a.at-b.at);coins[p]={trades,has,moves,c,tf:H4}}
     return {total,cap:CAPITAL,coins}}
-  const rule={Trend:trend,Spargere:breakout,Elan:elan,Forex:trend}[name];
+  const rule={Trend:trend,Spargere:breakout,Elan:elan}[name];
   if(!pairs.every(p=>candles[p]&&live[p]))return null;let total=CAPITAL;
-  for(const p of pairs){const c=candles[p].filter(x=>x[6]),{pos,events}=replay(c,rule,name==="Forex"?200:400),moves=[],trades=[];
+  for(const p of pairs){const c=candles[p].filter(x=>x[6]),{pos,events}=replay(c,rule,400),moves=[],trades=[];
     for(const e of events){const counted=e.pos.ts+H4>=START,res=e.kind==="CUMPĂRĂ"?null:result(e.pos.price,e.price);
       if(res!==null&&counted){total+=size(e.pos)*res;trades.push({at:c[e.i][0]+H4,a:e.pos.price,b:e.price,gain:size(e.pos)*res})}moves.push({at:c[e.i][0]+H4,kind:e.kind,price:e.price,res,old:c[e.i][0]+H4<START})}
     let has=null;if(pos){const res=result(pos.price,live[p]);if(pos.ts+H4>=START)total+=size(pos)*res;
@@ -195,7 +197,7 @@ function account(n,pl){const l=ledger(pl),closed=l.reduce((s,t)=>s+t.gain,0),w=l
     <div class="line tot"><span>În cont acum</span><b>${dec(pl.total)}${n==="Forex"||n==="Levier"?" $":" €"}</b></div></div>
     <div class="card"><h2>Tranzacțiile, cea mai nouă sus</h2>${l.slice(-100).reverse().map(t=>`<div class="item line"><span>${coin(t.p)} · ${price(t.p,t.a)} → ${price(t.p,t.b)}<div class="mut">${when(t.at)} · sold ${dec(t.bal)}</div></span>${gain(n,t.gain)}</div>`).join("")||'<p class="mut">Încă nicio tranzacție închisă.</p>'}</div>`}
 const money=(n,x)=>num(x)+(n==="Forex"||n==="Levier"?" $":" €");
-function status(pl){if(Object.values(pl.coins).some(v=>v.note))return `<span class="dot on"></span>pariază`;
+function status(pl){if(Object.values(pl.coins).some(v=>v.busy))return `<span class="dot on"></span>pariază`;
   const h=Object.entries(pl.coins).filter(([,v])=>v.has).map(([p])=>coin(p));
   return h.length?`<span class="dot on"></span>are ${h.join(", ")}`:`<span class="dot"></span>așteaptă`}
 
@@ -217,7 +219,7 @@ function home(){
    ${hold}<p class="foot">Nimic nu e conectat la o bursă. Nicio regulă n-a trecut testele: nu le urma cu bani reali.</p>`}
 
 function detail(n){
-  const b=BOTS[n],pl=player(n),pairs=n==="Forex"||n==="Levier"?FX:PAIRS;
+  const b=BOTS[n],pl=player(n),pairs=FXBOTS[n]?FX:PAIRS;
   if(!pairs.includes(pair))pair=pairs[0];
   let h=`<div class="top"><a class="back" href="#">‹ Toți</a><button id="fav" class="${n===fav?"on":""}">${n===fav?"⭐ Ales":"☆ Alege-l"}</button></div>
     <header><h1>${b.ico} ${n}</h1><p><span class="tag">${b.tag}</span> se uită la ${b.tf}</p></header>`;
@@ -258,9 +260,7 @@ function render(){const n=current();
 async function tick(){try{
     const stale=Date.now()-lastCandles>120000;
     for(const p of PAIRS){live[p]=Number((await get("ticker?instId="+p))[0].last);if(stale)candles[p]=await loadCandles(p)}
-    for(const p of FX){try{if(stale){candles[p]=await loadFx(p);live[p]=candles[p][candles[p].length-1][4]}}catch(e){}}
-    if(stale){for(const p of FX){try{const r=await (await fetch(`https://api.kraken.com/0/public/OHLC?pair=${p}&interval=1440`)).json();const rows=Object.entries(r.result).find(([k])=>k!=="last")[1];
-      fxd[p]=[rows.map(x=>[x[0]*1000,+x[1],+x[2],+x[3],+x[4]]).filter(x=>x[0]+DAYMS<=Date.now()),+rows[rows.length-1][4]]}catch(e){}}}
+    if(stale){for(const p of FX){try{const [c,now]=await loadFx(p);fxd[p]=c;live[p]=now}catch(e){}}}
     if(stale){try{decisions=await (await fetch("decizii.json?t="+Date.now())).json()}catch(e){}}
     error="";render();
     if(stale){for(const p of PAIRS)await load15(p);lastCandles=Date.now()}
