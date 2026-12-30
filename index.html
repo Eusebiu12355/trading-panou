@@ -64,7 +64,7 @@ function replay(c,rule,start=400){const [en,ex,stops]=rule(c),a=atr(c),events=[]
 const size = p => Math.min(.005*CAPITAL/(1-p.stop/p.price), .25*CAPITAL);
 const result = (entry,price) => price*(1-FEE)/(entry*(1+FEE))-1;
 // --- robotul de 15 minute (lab/demo15.py) ---
-const M15 = 15*60*1000, START15 = 1798555500000, CAP15 = 1000, COST15 = 0.0025;
+const M15 = 15*60*1000, START15 = 1798555500000, CAP15 = 5000, COST15 = 0.0025;
 function replay15(c,start){let money=CAP15,qty=0,bought=0,put=0;const ops=[],trades=[];
   for(let i=48;i<c.length;i++){const at=c[i][0]+M15,p=c[i][4];if(at<=start)continue;
     if(!qty&&p>Math.max(...c.slice(i-48,i).map(x=>x[2]))){put=money;qty=money*(1-COST15)/p;money=0;bought=p;ops.push({at,kind:"CUMPĂRĂ",price:p,res:null})}
@@ -87,7 +87,7 @@ function replayBinar(c){let profit=0,pending=0;const bets=[];
     const w=c.slice(i-19,i+1).map(x=>x[4]),m=w.reduce((a,b)=>a+b,0)/20,sd=Math.sqrt(w.reduce((a,b)=>a+(b-m)**2,0)/20),p=w[19];
     const side=p>m+2*sd?-1:p<m-2*sd?1:0;if(!side)continue;
     if(i+1===c.length){pending=side;break}
-    const won=(c[i+1][4]/p-1)*side>0.0002;profit+=won?16:-20;bets.push({at:c[i+1][0]+M15,a:p,b:c[i+1][4],gain:won?16:-20,kind:won?"CÂȘTIGAT":"PIERDUT",price:p,res:null,old:false,side})}
+    const won=(c[i+1][4]/p-1)*side>0.0002;profit+=won?80:-100;bets.push({at:c[i+1][0]+M15,a:p,b:c[i+1][4],gain:won?80:-100,kind:won?"CÂȘTIGAT":"PIERDUT",price:p,res:null,old:false,side})}
   return {profit,bets,pending}}
 // --- forex și levier pe 15 minute (lab/fx15.py) ---
 const STARTF = 1798672500000, FXBOTS = {Forex:[1,{EURUSD:5000,GBPUSD:5000}],Levier:[10,{EURUSD:4846.29,GBPUSD:4866.92}]};
@@ -116,7 +116,7 @@ const BOTS={
  Forex:{ico:"💱",tag:"netestat",short:"Euro și liră, des.",how:"Când prețul sare prea sus sau prea jos, pariază că revine la medie. Iese la medie, la 0,5% pierdere sau după 24 de ore. Cost 0,01% pe parte.",tf:"15 minute"},
  "15min":{ico:"⏱️",tag:"picat rău la test",short:"Robotul tău. Des și cu toți banii.",how:"Cumpără cu toți banii peste maximul ultimelor 12 ore, vinde sub minimul ultimelor 6 ore. Fără stop.",tf:"15 minute"},
  Rapid:{ico:"🔥",tag:"picat rău la test",short:"Cumpără pe scădere, vinde repede.",how:"Când prețul a căzut brusc (RSI sub 30) cumpără cu toți banii. Vinde la revenire (RSI peste 55), la -2% sau după 24 de ore. Cam 1-2 tranzacții pe zi.",tf:"15 minute"},
- Binar:{ico:"🎲",tag:"interzis în UE pentru oameni obișnuiți",short:"Pariu: urcă sau coboară în 15 min.",how:"Când prețul sare prea sus, pariază că următoarea bară coboară, și invers. 20 € pe pariu, câștig 80%. Pe trecut: 57% ghicite (sub 56% pierzi). Neverificat la un broker adevărat.",tf:"15 minute"},
+ Binar:{ico:"🎲",tag:"interzis în UE pentru oameni obișnuiți",short:"Pariu: urcă sau coboară în 15 min.",how:"Când prețul sare prea sus, pariază că următoarea bară coboară, și invers. 100 € pe pariu, câștig 80%. Pe trecut: 57% ghicite (sub 56% pierzi). Neverificat la un broker adevărat.",tf:"15 minute"},
  Levier:{ico:"💣",tag:"netestat · pierderile se înmulțesc",short:"Forex cu levier x10, des.",how:"Aceeași regulă ca Forex, dar cu levier x10: câștigul, pierderea și taxa sunt de 10 ori mai mari. A pornit de la suma la care ajunsese varianta veche (9.713 $).",tf:"15 minute"},
  "Agent AI":{ico:"🧠",tag:"netestat",short:"Claude decide de 3 ori pe zi.",how:"La 10:37, 14:37 și 18:37 se uită la graficul de 4 ore, apoi scrie ce face și de ce. Dimineața citește și știrile.",tf:"4 ore"}};
 const API="https://www.okx.com/api/v5/market/";
@@ -152,10 +152,10 @@ async function load15(p){const rows=new Map((c15[p]||[]).map(x=>[x[0],x])),first
 // fiecare jucător: {bani, capital, monede:{pereche:{are, mișcări}}}
 function player(name){
   const pairs=FXBOTS[name]?FX:PAIRS,coins={};
-  if(name==="Binar"){if(!PAIRS.every(p=>c15[p]&&c15[p].length))return null;let total=2000;
+  if(name==="Binar"){if(!PAIRS.every(p=>c15[p]&&c15[p].length))return null;let total=10000;
     for(const p of PAIRS){const r=replayBinar(c15[p]);total+=r.profit;
       coins[p]={trades:r.bets,busy:!!r.pending,has:null,note:r.pending?`Pariu în curs: ${r.pending>0?"urcă":"coboară"}`:`${r.bets.filter(b=>b.kind==="CÂȘTIGAT").length} câștigate din ${r.bets.length}`,moves:r.bets,c:c15[p],tf:M15}}
-    return {total,cap:2000,coins}}
+    return {total,cap:10000,coins}}
   if(FXBOTS[name]){if(!FX.every(p=>fxd[p]&&live[p]))return null;const [lev,cap]=FXBOTS[name];let total=0;
     for(const p of FX){const r=replayFx(fxd[p],lev,cap[p]);total+=r.money;
       const moves=r.trades.map(t=>({at:t.at,kind:"ÎNCHIDE",price:t.b,res:null,old:false}));
