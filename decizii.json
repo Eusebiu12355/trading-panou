@@ -26,5 +26,19 @@
   "action": "hold",
   "price": 1461.61,
   "why": "Grafic: sub media de 200 zile, care coboară; pe 3 luni -38%. Nu cumpar. Stiri: nimic sigur de azi care sa schimbe ceva."
+ },
+ {
+  "ts": 1798619882902,
+  "pair": "BTC-EUR",
+  "action": "hold",
+  "price": 45914.4,
+  "why": "4h: peste ambele medii, dar în interval (44.600-47.400). Știri nesigure, nimic clar de azi. Aștept ieșirea în sus."
+ },
+ {
+  "ts": 1798619882902,
+  "pair": "ETH-EUR",
+  "action": "hold",
+  "price": 1485.8,
+  "why": "4h: urcă, dar vine maximul de 1.518 (+2%), cam mic față de stop și taxe. Zilnic încă în scădere. Aștept."
  }
 ]
