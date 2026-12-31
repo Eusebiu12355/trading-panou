@@ -272,11 +272,11 @@ function drawCards(){const all=raceData();if(!all.length)return;const pts=all.fl
     const color=x.v>0.005?"#2fbf71":x.v<-0.005?"#ef5350":"#eef2f8",end=x.pts[x.pts.length-1];
     path(x,true);g.strokeStyle=color;g.lineWidth=2;g.lineJoin="round";g.stroke();
     g.fillStyle=color;g.beginPath();g.arc(X(end[0]),Y(end[1]),3.5,0,7);g.fill()}}
-// ---------- LIVE: scalping pe 1 minut, ultimele 24 de ore ----------
-const M1=60000,LIVEFEE=0.001;let c1={},liveTimer=0;
-// sub banda de jos pariază pe urcare, peste cea de sus pe coborâre; iese la medie, la -0,3% sau după 15 minute
+// ---------- LIVE: scalping pe 5 minute, ultimele 24 de ore ----------
+const M5=300000,LIVEFEE=0.001;let c1={},liveTimer=0;
+// sub banda de jos pariază pe urcare, peste cea de sus pe coborâre; iese la medie, la -0,3% sau după 75 de minute
 function replayLive(c,capital){let money=capital,clean=capital,side=0,entry=0,age=0,start=0;const trades=[];
-  for(let i=20;i<c.length;i++){const p=c[i][4],at=c[i][0]+M1,w=c.slice(i-19,i+1).map(x=>x[4]),m=w.reduce((a,b)=>a+b,0)/20,sd=Math.sqrt(w.reduce((a,b)=>a+(b-m)**2,0)/20);
+  for(let i=20;i<c.length;i++){const p=c[i][4],at=c[i][0]+M5,w=c.slice(i-19,i+1).map(x=>x[4]),m=w.reduce((a,b)=>a+b,0)/20,sd=Math.sqrt(w.reduce((a,b)=>a+(b-m)**2,0)/20);
     if(side){age++;const r=side*(p/entry-1);if(side*(p-m)>=0||r<=-0.003||age>=15){
         const before=money;money*=1+r-2*LIVEFEE;clean*=1+r;trades.push({at,start,side,a:entry,b:p,gain:money-before,raw:r});side=0}}
     else if(sd>0&&(p>m+1.5*sd||p<m-1.5*sd)){side=p>m?-1:1;entry=p;age=0;start=at}}
@@ -287,18 +287,18 @@ function liveData(){if(!PAIRS.every(p=>c1[p]&&c1[p].length&&live[p]))return null
     if(r.side){open+=r.money*(m-2*LIVEFEE);openClean+=r.clean*m}}
   return {coins,money:money+open,clean:clean+openClean,trades:PAIRS.flatMap(p=>coins[p].trades.map(t=>({...t,p}))).sort((a,b)=>b.at-a.at)}}
 async function load1(p){const rows=new Map((c1[p]||[]).map(x=>[x[0],x]));let after="";const full=!rows.size;
-  for(let n=0;n<(full?5:1);n++){const d=await get(`candles?instId=${p}&bar=1m&limit=300${after}`);if(!d.length)break;
+  for(let n=0;n<(full?2:1);n++){const d=await get(`candles?instId=${p}&bar=5m&limit=300${after}`);if(!d.length)break;
     for(const r of d)if(r[8]==="1")rows.set(+r[0],r.slice(0,5).map(Number));after="&after="+d[d.length-1][0]}
-  const from=Date.now()-24*3600*1000-20*M1;c1[p]=[...rows.values()].filter(x=>x[0]>=from).sort((a,b)=>a[0]-b[0])}
+  const from=Date.now()-24*3600*1000-20*M5;c1[p]=[...rows.values()].filter(x=>x[0]>=from).sort((a,b)=>a[0]-b[0])}
 async function liveTick(){clearTimeout(liveTimer);
   try{for(const p of PAIRS){await load1(p);live[p]=Number((await get("ticker?instId="+p))[0].last)}error=""}catch(e){error="Nu pot lua prețurile acum. Încerc din nou."}
   if(location.hash==="#Live"||!current())render();
   liveTimer=setTimeout(liveTick,location.hash==="#Live"?4000:60000)}
 const hm=t=>new Date(t).toLocaleTimeString("ro-RO",{hour:"2-digit",minute:"2-digit"});
-function liveBanner(){const l=liveData();return `<a class="card livecard" href="#Live"><span class="name"><i class="pulse"></i>Live, pe 1 minut</span>
+function liveBanner(){const l=liveData();return `<a class="card livecard" href="#Live"><span class="name"><i class="pulse"></i>Live, pe 5 minute</span>
   ${l?`<span class="line"><span>${l.trades.length} tranzacții în 24 de ore</span>${gain("Live",l.money-10000)}</span><span class="mut">Intrări și ieșiri, ca pe live. Apasă să vezi.</span>`:'<span class="mut">Se încarcă…</span>'}</a>`}
 function livePage(){const l=liveData();let h=`<div class="top"><a class="back" href="#">‹ Toți</a></div>
-    <header><h1><i class="pulse"></i>Live</h1><p>Bitcoin și Ethereum, pe 1 minut. Ultimele 24 de ore, pornind cu 10.000 de joacă.</p></header>`;
+    <header><h1><i class="pulse"></i>Live</h1><p>Bitcoin și Ethereum, pe 5 minute. Ultimele 24 de ore, pornind cu 10.000 de joacă.</p></header>`;
   if(!l)return h+'<div class="card">Se încarcă…</div>';
   h+=`<div class="pair2"><div class="card"><span class="mut">Fără taxe</span><b class="${l.clean>=10000?"g":"r"}">${dec(l.clean)} €</b></div>
       <div class="card"><span class="mut">Cu taxe (ce rămâne)</span><b class="${l.money>=10000?"g":"r"}">${dec(l.money)} €</b></div></div>
@@ -314,7 +314,7 @@ function drawLive(){const l=liveData();if(!l)return;for(const cv of document.que
   const d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*d;cv.height=h*d;const g=cv.getContext("2d");g.scale(d,d);g.font="11px system-ui";
   const vals=[...c.map(x=>x[4]),live[p]],hi=Math.max(...vals),lo=Math.min(...vals),W=w-52,X=i=>i/c.length*W,Y=v=>16+(hi-v)/(hi-lo||1)*(h-32);
   g.strokeStyle="#c3ccda";g.lineWidth=1.5;g.beginPath();c.forEach((x,i)=>i?g.lineTo(X(i),Y(x[4])):g.moveTo(X(i),Y(x[4])));g.lineTo(W,Y(live[p]));g.stroke();
-  const idx=at=>c.findIndex(x=>x[0]+M1===at);
+  const idx=at=>c.findIndex(x=>x[0]+M5===at);
   const mark=(i,v,color,text)=>{g.fillStyle=color;g.font="14px system-ui";g.fillText(text,X(i)-6,Y(v)+5)};
   for(const t of r.trades){const a=idx(t.start),b=idx(t.at);if(a<0||b<0)continue;g.strokeStyle=t.raw>=0?"#2fbf71":"#ef5350";g.lineWidth=2;g.beginPath();g.moveTo(X(a),Y(t.a));g.lineTo(X(b),Y(t.b));g.stroke();
     mark(a,t.a,"#f5b942",t.side>0?"▲":"▼");mark(b,t.b,t.raw>=0?"#2fbf71":"#ef5350","●")}
