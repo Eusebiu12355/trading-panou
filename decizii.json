@@ -68,5 +68,20 @@
   "action": "hold",
   "price": 1484.97,
   "why": "4h: 1.485, stă sub maximul 1.518. Nimic nou față de prânz. Aștept."
+ },
+ {
+  "ts": 1798706293923,
+  "pair": "BTC-EUR",
+  "action": "buy",
+  "price": 48324.4,
+  "why": "4h: a ieșit în sus din interval (peste 47.400), peste ambele medii. Ce așteptam. Risc: zilnic încă în scădere, fără știri noi.",
+  "stop": 46874.668
+ },
+ {
+  "ts": 1798706293923,
+  "pair": "ETH-EUR",
+  "action": "hold",
+  "price": 1549.3,
+  "why": "4h: a trecut de 1.518, dar maximul pe 30 de zile (1.580) e la doar 2%. După +4% într-o zi, aștept trecerea peste."
  }
 ]
