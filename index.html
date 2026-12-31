@@ -30,7 +30,21 @@ button.on{border-color:var(--y);color:var(--y)}
 h2{margin:0 0 6px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
 .item{border-top:1px solid var(--line);padding:10px 0}
 .line{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:6px}.line b{white-space:nowrap}.tot{border-top:1px solid var(--line);padding-top:10px;font-size:19px}
-canvas{width:100%;height:240px;display:block}
+canvas{width:100%;height:240px;display:block;touch-action:pan-y}
+.race{padding:4px 12px}
+.lane{display:grid;grid-template-columns:30px 1fr auto;grid-template-areas:"place who pct" ". track track" ". sum sum";column-gap:8px;row-gap:5px;padding:11px 0;color:inherit;text-decoration:none;border-bottom:1px solid var(--line)}
+.lane:last-child{border-bottom:0}.lane:active{background:#1f2735}.lane:focus-visible,button:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+.place{grid-area:place;font-size:18px;color:var(--mut)}.who{grid-area:who;font-weight:700;font-size:17px}.who .dot{margin-left:8px}
+.lane>b{grid-area:pct;font-size:18px;font-variant-numeric:tabular-nums;text-align:right}
+.track{grid-area:track;position:relative;height:8px;background:#222b3a;border-radius:4px}
+.track::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:#8c97a8}
+.bar{position:absolute;top:0;bottom:0;min-width:3px;background:var(--g);border-radius:0 4px 4px 0;transition:width .4s}
+.bar.neg{background:var(--r);border-radius:4px 0 0 4px}
+.lane .sum{grid-area:sum;font-size:13px;color:var(--mut)}
+.ghost{opacity:.75}.ghost .track{background:repeating-linear-gradient(90deg,#222b3a 0 6px,transparent 6px 10px)}
+.lane.fav .who{color:var(--y)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chips button{padding:10px 12px;font-size:14px}
+@media (prefers-reduced-motion:reduce){.bar{transition:none}}
 .foot{color:var(--mut);font-size:13px;text-align:center}
 </style>
 </head>
@@ -80,6 +94,14 @@ function replayRapid(c,start){let money=CAP15,qty=0,bought=0,age=0,put=0;const o
     if(!qty){if(s[i]<30){put=money;qty=money*(1-COST15)/p;money=0;bought=p;age=0;ops.push({at,kind:"CUMPĂRĂ",price:p,res:null})}}
     else{age++;if(s[i]>55||p<=bought*.98||age>=96){money=qty*p*(1-COST15);qty=0;trades.push({at,a:bought,b:p,gain:money-put});ops.push({at,kind:"VINDE",price:p,res:p*(1-COST15)**2/bought-1})}}}
   return {money,qty,bought,put,ops,trades}}
+// --- turbo pe Solana (lab/turbo.py) ---
+const STARTT = 1798675200000;
+function replayTurbo(c){let money=10000,qty=0,bought=0,age=0,put=0;const ops=[],trades=[];
+  for(let i=48;i<c.length;i++){const at=c[i][0]+M15,p=c[i][4];if(at<=STARTT)continue;
+    const w=c.slice(i-19,i+1).map(x=>x[4]),m=w.reduce((a,b)=>a+b,0)/20,sd=Math.sqrt(w.reduce((a,b)=>a+(b-m)**2,0)/20);
+    if(!qty){if(p<m-2*sd){put=money;qty=money*(1-COST15)/p;money=0;bought=p;age=0;ops.push({at,kind:"CUMPĂRĂ",price:p,res:null})}}
+    else{age++;if(p>=m||p<=bought*.98||age>=96){money=qty*p*(1-COST15);qty=0;trades.push({at,a:bought,b:p,gain:money-put});ops.push({at,kind:"VINDE",price:p,res:p*(1-COST15)**2/bought-1})}}}
+  return {money,qty,bought,put,ops,trades}}
 // --- binare (lab/binar.py) ---
 const STARTB = 1798653600000;
 function replayBinar(c){let profit=0,pending=0;const bets=[];
@@ -118,12 +140,13 @@ const BOTS={
  Rapid:{ico:"🔥",tag:"picat rău la test",short:"Cumpără pe scădere, vinde repede.",how:"Când prețul a căzut brusc (RSI sub 30) cumpără cu toți banii. Vinde la revenire (RSI peste 55), la -2% sau după 24 de ore. Cam 1-2 tranzacții pe zi.",tf:"15 minute"},
  Binar:{ico:"🎲",tag:"interzis în UE pentru oameni obișnuiți",short:"Pariu: urcă sau coboară în 15 min.",how:"Când prețul sare prea sus, pariază că următoarea bară coboară, și invers. 100 € pe pariu, câștig 80%. Pe trecut: 57% ghicite (sub 56% pierzi). Neverificat la un broker adevărat.",tf:"15 minute"},
  Levier:{ico:"💣",tag:"netestat · pierderile se înmulțesc",short:"Forex cu levier x10, des.",how:"Aceeași regulă ca Forex, dar cu levier x10: câștigul, pierderea și taxa sunt de 10 ori mai mari. A pornit de la suma la care ajunsese varianta veche (9.713 $).",tf:"15 minute"},
+ Turbo:{ico:"🏎️",tag:"picat rău la test",short:"Solana, des și iute.",how:"Când Solana cade brusc sub banda obișnuită, cumpără cu toți banii și vinde când revine la medie. Iese și la -2% sau după 24 de ore. Pe trecut, cu taxe: 10.000 au ajuns la 1.",tf:"15 minute"},
  "Agent AI":{ico:"🧠",tag:"netestat",short:"Claude decide de 3 ori pe zi.",how:"La 10:37, 14:37 și 18:37 se uită la graficul de 4 ore, apoi scrie ce face și de ce. Dimineața citește și știrile.",tf:"4 ore"}};
 const API="https://www.okx.com/api/v5/market/";
 const $=id=>document.getElementById(id);
 const num=x=>Math.round(x).toLocaleString("ro-RO");
 const coin=p=>FX.includes(p)?p.slice(0,3)+"/"+p.slice(3):p.split("-")[0];
-const price=(p,x)=>FX.includes(p)?x.toFixed(4)+" $":num(x)+" €";
+const price=(p,x)=>FX.includes(p)?x.toFixed(4)+" $":x<500?x.toFixed(2)+" €":num(x)+" €";
 const pct=x=>`<span class="${x>0.00005?"g":x<-0.00005?"r":"mut"}">${x>0.00005?"+":""}${(100*x).toFixed(1)}%</span>`;
 const when=t=>new Date(t).toLocaleString("ro-RO",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
 const WHAT={"CÂȘTIGAT":["✅","a câștigat pariul"],"PIERDUT":["❌","a pierdut pariul"],"URCĂ":["🟢","pariază pe urcare"],"COBOARĂ":["🔴","pariază pe coborâre"],"ÎNCHIDE":["⚪","a închis"],"CUMPĂRĂ":["🟢","a cumpărat"],"VINDE":["🔴","a vândut"],"STOP":["🛑","a vândut la stop"]};
@@ -150,8 +173,12 @@ async function load15(p){const rows=new Map((c15[p]||[]).map(x=>[x[0],x])),first
   c15[p]=[...rows.values()].filter(x=>x[0]>=first).sort((a,b)=>a[0]-b[0])}
 
 // fiecare jucător: {bani, capital, monede:{pereche:{are, mișcări}}}
+const pairsOf=n=>FXBOTS[n]?FX:n==="Turbo"?["SOL-EUR"]:PAIRS;
 function player(name){
-  const pairs=FXBOTS[name]?FX:PAIRS,coins={};
+  const pairs=pairsOf(name),coins={};
+  if(name==="Turbo"){const c=c15["SOL-EUR"],now=live["SOL-EUR"];if(!c||!c.length||!now)return null;const r=replayTurbo(c);
+    coins["SOL-EUR"]={trades:r.trades,has:r.qty?{price:r.bought,now:now*(1-COST15)**2/r.bought-1,gain:r.qty*now*(1-COST15)-r.put,put:r.put}:null,moves:r.ops,c,tf:M15};
+    return {total:r.money+r.qty*now*(1-COST15),cap:10000,coins}}
   if(name==="Binar"){if(!PAIRS.every(p=>c15[p]&&c15[p].length))return null;let total=10000;
     for(const p of PAIRS){const r=replayBinar(c15[p]);total+=r.profit;
       coins[p]={trades:r.bets,busy:!!r.pending,has:null,note:r.pending?`Pariu în curs: ${r.pending>0?"urcă":"coboară"}`:`${r.bets.filter(b=>b.kind==="CÂȘTIGAT").length} câștigate din ${r.bets.length}`,moves:r.bets,c:c15[p],tf:M15}}
@@ -201,25 +228,62 @@ function status(pl){if(Object.values(pl.coins).some(v=>v.busy))return `<span cla
   const h=Object.entries(pl.coins).filter(([,v])=>v.has).map(([p])=>coin(p));
   return h.length?`<span class="dot on"></span>are ${h.join(", ")}`:`<span class="dot"></span>așteaptă`}
 
+const HOLD="Doar ții";
+let sel=fav||"";
+// drumul unui jucător în procente: tranzacțiile închise, apoi ce are acum (cu tot cu poziția deschisă)
+function path(pl,t0){const pts=[[t0,0]];for(const t of ledger(pl))pts.push([Math.max(t.at,t0),(t.bal/pl.cap-1)*100]);
+  pts.push([Date.now(),(pl.total/pl.cap-1)*100]);return pts}
+const raceStart=()=>Math.min(START15,START+0*H4);
+function holdPath(){if(!PAIRS.every(p=>candles[p]&&live[p]))return null;const t0=raceStart(),base=PAIRS.map(p=>(candles[p].find(x=>x[0]+H4>=t0)||candles[p][candles[p].length-1])[1]);
+  const c=candles[PAIRS[0]].filter(x=>x[0]+H4>=t0&&x[6]),other=new Map(candles[PAIRS[1]].map(x=>[x[0],x[4]]));
+  return [[t0,0],...c.map(x=>[x[0]+H4,((x[4]/base[0]+other.get(x[0])/base[1])/2-1)*100]),[Date.now(),((live[PAIRS[0]]/base[0]+live[PAIRS[1]]/base[1])/2-1)*100]]}
+function raceData(){const list=Object.keys(BOTS).map(n=>({n,pl:player(n)})).filter(x=>x.pl);const t0=raceStart();
+  const all=list.map(({n,pl})=>({n,ico:BOTS[n].ico,pl,v:(pl.total/pl.cap-1)*100,pts:path(pl,t0)}));
+  const h=holdPath();if(h)all.push({n:HOLD,ico:"🧍",v:h[h.length-1][1],pts:h});return all.sort((a,b)=>b.v-a.v)}
+const sign=v=>(v>0.005?"+":"")+v.toFixed(2)+"%";
+const cls=v=>v>0.005?"g":v<-0.005?"r":"mut";
+function race(){const all=raceData();if(!all.length)return '<p class="mut">Se încarcă cursa…</p>';
+  const max=Math.max(1,...all.map(x=>Math.abs(x.v)));let place=0;
+  return all.map(x=>{const me=x.n!==HOLD,w=Math.abs(x.v)/max*50,medal=me?(["🥇","🥈","🥉"][place]||(place+1)+"."):"";if(me)place++;
+    return `<${me?`a href="#${encodeURIComponent(x.n)}"`:"div"} class="lane${me?"":" ghost"}${x.n===fav?" fav":""}">
+      <span class="place">${medal}</span><span class="who">${x.ico} ${x.n}${x.pl&&Object.values(x.pl.coins).some(v=>v.has||v.busy)?'<i class="dot on" title="are o poziție"></i>':""}</span>
+      <b class="${cls(x.v)}">${sign(x.v)}</b>
+      <span class="track"><i class="bar ${x.v<0?"neg":""}" style="${x.v<0?"right:50%":"left:50%"};width:${w}%${Math.abs(x.v)<0.005?";display:none":""}"></i></span>
+      <span class="sum">${x.pl?money(x.n,x.pl.total):"BTC și ETH, fără robot"}</span></${me?"a":"div"}>`}).join("")}
+let hover=null;
+function drawRace(){const cv=$("race");if(!cv)return;const all=raceData();if(!all.length)return;
+  const d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*d;cv.height=h*d;const g=cv.getContext("2d");g.scale(d,d);g.font="12px system-ui";
+  const pts=all.flatMap(x=>x.pts),t0=raceStart(),t1=Date.now(),lo=Math.min(-.5,...pts.map(p=>p[1])),hi=Math.max(.5,...pts.map(p=>p[1]));
+  const X=t=>4+(t-t0)/(t1-t0||1)*(w-56),Y=v=>10+(hi-v)/(hi-lo)*(h-32);
+  for(const v of [hi,0,lo]){g.strokeStyle=v===0?"#566178":"#273041";g.lineWidth=1;g.beginPath();g.moveTo(4,Y(v));g.lineTo(w-52,Y(v));g.stroke();g.fillStyle="#8c97a8";g.fillText(sign(v).replace(/\.\d+/,m=>m.slice(0,2)),w-48,Y(v)+4)}
+  g.fillStyle="#8c97a8";g.fillText(when(t0),4,h-4);g.textAlign="right";g.fillText("acum",w-52,h-4);g.textAlign="left";
+  const line=(x,color,width,dash)=>{g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash||[]);g.lineJoin="round";g.beginPath();
+    x.pts.forEach(([t,v],i)=>{if(!i)g.moveTo(X(t),Y(v));else{if(x.n!==HOLD&&i<x.pts.length-1)g.lineTo(X(t),Y(x.pts[i-1][1]));g.lineTo(X(t),Y(v))}});g.stroke();g.setLineDash([])};
+  for(const x of all)if(x.n!==pick(all)&&x.n!==HOLD)line(x,"#3a4558",1);
+  const hold=all.find(x=>x.n===HOLD),me=all.find(x=>x.n===pick(all));if(hold)line(hold,"#c3ccda",1.5,[4,4]);line(me,"#f5b942",2);
+  let shown=me.pts[me.pts.length-1];
+  if(hover!==null){const t=t0+(Math.min(Math.max(hover-4,0),w-56)/(w-56))*(t1-t0);shown=[t,[...me.pts].reverse().find(p=>p[0]<=t)?.[1]??0];
+    g.strokeStyle="#566178";g.lineWidth=1;g.beginPath();g.moveTo(X(t),6);g.lineTo(X(t),h-20);g.stroke()}
+  g.fillStyle="#f5b942";g.beginPath();g.arc(X(shown[0]),Y(shown[1]),4,0,7);g.fill();g.lineWidth=2;g.strokeStyle="#171d27";g.stroke();
+  $("readout").innerHTML=`${me.ico} <b>${me.n}</b> <b class="${cls(shown[1])}">${sign(shown[1])}</b> <span class="mut">${hover===null?"acum":when(shown[0])}</span>`;
+  cv.setAttribute("aria-label",`Evoluția robotului ${me.n}: ${sign(me.v)} acum`)}
+// fără alegere, graficul urmărește liderul
+const pick=all=>all.some(x=>x.n===sel)?sel:all.find(x=>x.n!==HOLD).n;
+function chips(){const all=raceData();if(!all.length)return "";const on=pick(all);
+  return all.filter(x=>x.n!==HOLD).map(x=>`<button data-sel="${x.n}" class="${x.n===on?"on":""}" aria-pressed="${x.n===on}">${x.ico} ${x.n}</button>`).join("")}
 function home(){
   const list=Object.keys(BOTS).map(n=>({n,pl:player(n)}));
-  list.sort((a,b)=>(b.n===fav)-(a.n===fav)||((b.pl?b.pl.total/b.pl.cap:0)-(a.pl?a.pl.total/a.pl.cap:0)));
-  let hold="";
-  if(PAIRS.every(p=>candles[p]&&live[p])){const r=PAIRS.map(p=>{const c=candles[p].find(x=>x[0]+H4>=START);return live[p]/c[1]-1});
-    hold=`<div class="hold">🧍 Dacă doar țineai BTC și ETH de la start: <b>${pct((r[0]+r[1])/2)}</b></div>`}
-  const news=list.flatMap(({n,pl})=>pl?Object.entries(pl.coins).flatMap(([p,v])=>v.moves.filter(m=>!["AȘTEAPTĂ","CÂȘTIGAT","PIERDUT"].includes(m.kind)&&Date.now()-m.at<864e5&&!m.old).map(m=>({...m,n,p}))):[]).sort((a,b)=>b.at-a.at)[0];
-  return `<header><h1>Roboții mei</h1><p>Bani de joacă. Apasă pe unul.</p></header>
-   <div class="news">${news?`${WHAT[news.kind][0]} <b>${news.n}</b> ${WHAT[news.kind][1]} ${coin(news.p)} la ${price(news.p,news.price)} · ${when(news.at)}`:"😴 Nimic nou în ultimele 24 de ore."}</div>
-   ${list.map(({n,pl})=>{const b=BOTS[n];return `<a class="bot${n===fav?" fav":""}" href="#${encodeURIComponent(n)}">
-     <span class="ico">${b.ico}</span>
-     <span class="mid"><b>${n}${n===fav?" ⭐":""}</b><span class="mut">${b.short}</span><span class="st">${pl?status(pl):"se încarcă…"}</span></span>
-     <span class="val">${pl?`<b>${pct(pl.total/pl.cap-1)}</b><span class="mut">${money(n,pl.total)}</span>`:""}</span></a>`}).join("")}
-   ${(()=>{const all=list.flatMap(({n,pl})=>pl?ledger(pl).map(t=>({...t,n})):[]).sort((a,b)=>b.at-a.at).slice(0,20);
-     return `<div class="card"><h2>Ultimele tranzacții (toți roboții)</h2>${all.map(t=>`<div class="item line"><span>${BOTS[t.n].ico} <b>${t.n}</b> · ${coin(t.p)}<div class="mut">${when(t.at)}</div></span>${gain(t.n,t.gain)}</div>`).join("")||'<p class="mut">Încă nicio tranzacție închisă.</p>'}</div>`})()}
-   ${hold}<p class="foot">Nimic nu e conectat la o bursă. Nicio regulă n-a trecut testele: nu le urma cu bani reali.</p>`}
+  const all=list.flatMap(({n,pl})=>pl?ledger(pl).map(t=>({...t,n})):[]).sort((a,b)=>b.at-a.at).slice(0,15);
+  return `<header><h1>Cursa roboților</h1><p>Toți au pornit cu 10.000 de joacă. Apasă pe un robot.</p></header>
+   <section class="card race">${race()}</section>
+   <section class="card"><h2>Cum au mers</h2><div id="readout" aria-live="polite"></div><canvas id="race" role="img"></canvas>
+     <p class="mut">Galben: robotul ales. Gri: ceilalți. Punctat: dacă doar țineai. Treptele sunt tranzacții închise; ultimul punct include ce e deschis.</p>
+     <div class="chips">${chips()}</div></section>
+   <section class="card"><h2>Ultimele tranzacții</h2>${all.map(t=>`<div class="item line"><span>${BOTS[t.n].ico} <b>${t.n}</b> · ${coin(t.p)}<div class="mut">${when(t.at)}</div></span>${gain(t.n,t.gain)}</div>`).join("")||'<p class="mut">Încă nicio tranzacție închisă.</p>'}</section>
+   <p class="foot">Nimic nu e conectat la o bursă. E o simulare: nu urma roboții cu bani reali.</p>`}
 
 function detail(n){
-  const b=BOTS[n],pl=player(n),pairs=FXBOTS[n]?FX:PAIRS;
+  const b=BOTS[n],pl=player(n),pairs=pairsOf(n);
   if(!pairs.includes(pair))pair=pairs[0];
   let h=`<div class="top"><a class="back" href="#">‹ Toți</a><button id="fav" class="${n===fav?"on":""}">${n===fav?"⭐ Ales":"☆ Alege-l"}</button></div>
     <header><h1>${b.ico} ${n}</h1><p><span class="tag">${b.tag}</span> se uită la ${b.tf}</p></header>`;
@@ -255,19 +319,24 @@ function draw(n){const cv=$("chart"),pl=player(n);if(!cv||!pl)return;const v=pl.
 
 const current=()=>{const n=decodeURIComponent(location.hash.slice(1));return BOTS[n]?n:""};
 function render(){const n=current();
-  $("app").innerHTML=(error?`<div class="news r">${error}</div>`:"")+(n?detail(n):home());if(n)draw(n)}
+  $("app").innerHTML=(error?`<div class="news r">${error}</div>`:"")+(n?detail(n):home());if(n)draw(n);else drawRace()}
 
 async function tick(){try{
     const stale=Date.now()-lastCandles>120000;
     for(const p of PAIRS){live[p]=Number((await get("ticker?instId="+p))[0].last);if(stale)candles[p]=await loadCandles(p)}
+    live["SOL-EUR"]=Number((await get("ticker?instId=SOL-EUR"))[0].last);
     if(stale){for(const p of FX){try{const [c,now]=await loadFx(p);fxd[p]=c;live[p]=now}catch(e){}}}
     if(stale){try{decisions=await (await fetch("decizii.json?t="+Date.now())).json()}catch(e){}}
     error="";render();
-    if(stale){for(const p of PAIRS)await load15(p);lastCandles=Date.now()}
+    if(stale){for(const p of [...PAIRS,"SOL-EUR"])await load15(p);lastCandles=Date.now()}
   }catch(e){error="Nu pot lua prețurile acum. Încerc din nou."}
   render();setTimeout(tick,20000)}
 
-$("app").onclick=e=>{const p=e.target.closest("[data-p]");if(p){pair=p.dataset.p;render()}
+const move=e=>{if(e.target.id==="race"){hover=e.clientX-e.target.getBoundingClientRect().left;drawRace()}};
+$("app").addEventListener("pointermove",move);$("app").addEventListener("pointerdown",move);
+$("app").addEventListener("pointerout",e=>{if(e.target.id==="race"&&e.pointerType==="mouse"){hover=null;drawRace()}});
+$("app").onclick=e=>{const s=e.target.closest("[data-sel]");if(s){sel=s.dataset.sel;hover=null;render()}
+  const p=e.target.closest("[data-p]");if(p){pair=p.dataset.p;render()}
   if(e.target.closest("#fav")){const n=current();fav=fav===n?"":n;localStorage.setItem("fav",fav);render()}};
 addEventListener("hashchange",()=>{render();scrollTo(0,0)});
 addEventListener("resize",render);
