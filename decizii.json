@@ -97,5 +97,19 @@
   "action": "hold",
   "price": 1549.25,
   "why": "4h: 1.550, sub maximele 1.565 și 1.580. Nicio trecere peste încă. Aștept."
+ },
+ {
+  "ts": 1798735087329,
+  "pair": "BTC-EUR",
+  "action": "hold",
+  "price": 46654.3,
+  "why": "4h: 46.640, sub stopul de 46.875. Ieșirea din interval a eșuat. Nu schimb nimic: stopul închide poziția cu pierdere la închiderea lumânării de 4h."
+ },
+ {
+  "ts": 1798735087329,
+  "pair": "ETH-EUR",
+  "action": "hold",
+  "price": 1500.18,
+  "why": "4h: 1.500, a căzut de la 1.555, aproape de media EMA20. Fără trecere peste 1.565. Aștept."
  }
 ]
