@@ -83,5 +83,19 @@
   "action": "hold",
   "price": 1549.3,
   "why": "4h: a trecut de 1.518, dar maximul pe 30 de zile (1.580) e la doar 2%. După +4% într-o zi, aștept trecerea peste."
+ },
+ {
+  "ts": 1798720674944,
+  "pair": "BTC-EUR",
+  "action": "hold",
+  "price": 48174.8,
+  "why": "4h: 48.200, ține peste 47.400 după ieșire, peste ambele medii. Stop 46.875 neatins. Păstrez."
+ },
+ {
+  "ts": 1798720674944,
+  "pair": "ETH-EUR",
+  "action": "hold",
+  "price": 1549.25,
+  "why": "4h: 1.550, sub maximele 1.565 și 1.580. Nicio trecere peste încă. Aștept."
  }
 ]
