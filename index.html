@@ -181,24 +181,26 @@ const STARE="https://raw.githubusercontent.com/Eusebiu12355/trading-lab/date-v29
 const V29={fara:["V2.9b","fără levier"],levier:["V2.9b x1,5","cu levier x1,5"]};
 const usd=x=>`<b class="${x>0.005?"g":x<-0.005?"r":"mut"}">${x>0.005?"+":""}${dec(x)} $</b>`;
 const day=s=>new Date(s.slice(0,10)+"T12:00:00Z").toLocaleDateString("ro-RO",{day:"numeric",month:"short",year:"numeric"});
-const v29On=()=>v29&&v29.conturi;
-function v29Cards(){if(!v29On())return `<div class="card"><span class="name">🧪 V2.9b, robotul nou</span><p class="mut">${v29?"Pornește imediat ce apare prima zi închisă.":"Se încarcă…"}</p></div>`;
-  return `<section class="grid">${Object.entries(V29).map(([k,[n,s]])=>{const a=v29.conturi[k];return `<a class="tile v29" href="#V29-${k}"><span class="name">🧪 ${n}</span><span class="mut">${s}</span>
-    <b class="${cls(a.sold/10-100)}">${dec(a.sold)} $</b><canvas data-eq="${k}" role="img" aria-label="Soldul ${n}"></canvas><span class="mut">din 1.000 $ · ${Object.keys(a.poz).length} monede</span></a>`}).join("")}</section>`}
+// până la prima decizie: 1.000 $ și linia dreaptă de start
+const gol=()=>({sold:1000,pret:0,fin:0,taxe:0,poz:{}}),START29={zi:null,start:null,plan:null,puncte:[],ordine:[],conturi:{fara:gol(),levier:gol()}};
+const stare29=()=>v29&&v29.conturi?v29:START29;
+function v29Cards(){const st=stare29();
+  return `<section class="grid">${Object.entries(V29).map(([k,[n,s]])=>{const a=st.conturi[k];return `<a class="tile v29" href="#V29-${k}"><span class="name">🧪 ${n}</span><span class="mut">${s}</span>
+    <b class="${cls(a.sold/10-100)}">${dec(a.sold)} $</b><canvas data-eq="${k}" role="img" aria-label="Soldul ${n}"></canvas><span class="mut">din 1.000 $ · ${st.start?Object.keys(a.poz).length+" monede":"în așteptare"}</span></a>`}).join("")}</section>`}
 function v29Page(k){const [n,s]=V29[k];let h=`<div class="top"><a class="back" href="#">‹ Toți</a></div><header><h1>🧪 ${n}</h1><p><span class="tag">nedovedit</span> ${s}, o decizie pe zi</p></header>`;
-  if(!v29On())return h+'<div class="card">Încă nu a pornit.</div>';
-  const a=v29.conturi[k],lev=k==="levier"?1.5:1,now=Object.entries(a.poz).sort((x,y)=>Math.abs(y[1])-Math.abs(x[1])),o=v29.ordine.filter(x=>x.cont===k);
-  h+=`<div class="card sum"><span class="mut">La sfârșitul zilei de ${day(v29.zi)}</span><b class="big">${dec(a.sold)} $</b>${pct(a.sold/1000-1)}</div>
-   <div class="card"><h2>De unde vin banii</h2><div class="line"><span>Am pus (de joacă)${v29.start?", "+day(v29.start):""}</span><b>1.000,00 $</b></div>
+  const st=stare29();
+  const a=st.conturi[k],lev=k==="levier"?1.5:1,now=Object.entries(a.poz).sort((x,y)=>Math.abs(y[1])-Math.abs(x[1])),o=st.ordine.filter(x=>x.cont===k);
+  h+=`<div class="card sum"><span class="mut">${st.start?"La sfârșitul zilei de "+day(st.zi):"La pornire"}</span><b class="big">${dec(a.sold)} $</b>${pct(a.sold/1000-1)}</div>
+   <div class="card"><h2>De unde vin banii</h2><div class="line"><span>Am pus (de joacă)${st.start?", "+day(st.start):""}</span><b>1.000,00 $</b></div>
    <div class="line"><span>Din preț</span>${usd(a.pret)}</div><div class="line"><span>Din finanțare</span>${usd(a.fin)}</div><div class="line"><span>Taxe și alunecare</span>${usd(a.taxe)}</div>
    <div class="line tot"><span>În cont</span><b>${dec(a.sold)} $</b></div></div>
-   ${v29.puncte.length>1?`<div class="card"><h2>Drumul banilor</h2><canvas data-eq="${k}" data-big="1"></canvas><p class="mut">Linia punctată: dacă doar țineai BTC.</p></div>`:""}
-   ${v29.plan?`<div class="card"><h2>Următorul ordin</h2><p>La ${when(Date.parse(v29.plan.ora))} își schimbă pozițiile. Rezultatul se vede a doua zi, când apar prețurile zilei.</p></div>`:""}
+   <div class="card"><h2>Drumul banilor</h2><canvas data-eq="${k}" data-big="1"></canvas><p class="mut">Linia punctată: dacă doar țineai BTC.${st.start?"":" Linia începe să se miște după primul ordin."}</p></div>
+   ${st.plan?`<div class="card"><h2>Următorul ordin</h2><p>La ${when(Date.parse(st.plan.ora))} își schimbă pozițiile. Rezultatul se vede a doua zi, când apar prețurile zilei.</p></div>`:""}
    <div class="card"><h2>Ce are acum</h2>${now.map(([s,x])=>`<div class="item line"><span>${x>0?"▲ Pe urcare":"▼ Pe coborâre"} <b>${s.replace(/USDT$/,"")}</b></span><b>${dec(Math.abs(x))} $</b></div>`).join("")||'<p class="mut">Încă nimic.</p>'}</div>
    <div class="card"><h2>Ultimele ordine</h2>${o.slice(0,40).map(x=>`<div class="item line"><span>${x.usd>0?"🟢 cumpără":"🔴 vinde"} <b>${x.s.replace(/USDT$/,"")}</b><div class="mut">${when(Date.parse(x.t))} · taxă ${dec(x.taxa)} $</div></span><b>${dec(Math.abs(x.usd))} $</b></div>`).join("")||'<p class="mut">Încă nimic.</p>'}</div>
    <div class="card"><h2>Cum gândește</h2><p>Merge pe urcare la BTC și ETH, cumpără monedele puternice și pariază pe scăderea celor slabe, și caută finanțare de încasat.${lev>1?" Cu levier x1,5 și câștigul, și pierderea sunt de 1,5 ori mai mari.":""} Îl judecăm după 6 luni.</p></div>`;
   return h}
-function drawV29(){if(!v29On())return;const pts=v29.puncte;for(const cv of document.querySelectorAll("[data-eq]")){const s=[1000,...pts.map(p=>p[cv.dataset.eq])],b=cv.dataset.big?[1000,...pts.map(p=>p.btc)]:null;
+function drawV29(){const pts=stare29().puncte;for(const cv of document.querySelectorAll("[data-eq]")){const s=[1000,...(pts.length?pts.map(p=>p[cv.dataset.eq]):[1000])],b=cv.dataset.big?[1000,...(pts.length?pts.map(p=>p.btc):[1000])]:null;
   const d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*d;cv.height=h*d;const g=cv.getContext("2d");g.scale(d,d);
   const all=[...s,...(b||[])],hi=Math.max(1010,...all),lo=Math.min(990,...all),W=b?w-50:w-6,X=i=>2+i/Math.max(1,s.length-1)*(W-4),Y=v=>10+(hi-v)/(hi-lo)*(h-20);
   const line=(z,c,l)=>{g.strokeStyle=c;g.lineWidth=l;g.beginPath();z.forEach((v,i)=>i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)));g.stroke()};
