@@ -269,6 +269,12 @@ $("app").onclick=e=>{
 addEventListener("hashchange",()=>{render();scrollTo(0,0);});
 addEventListener("resize",render);
 render();tick();
+// Telegram ține minte pagina veche: la deschidere și la revenire, dacă există o versiune nouă, o încarcă (crește VERSION la fiecare schimbare)
+const VERSION=7;
+async function update(){if(!location.protocol.startsWith("http"))return;
+  try{const m=(await (await fetch(location.pathname+"?n="+Date.now(),{cache:"no-store"})).text()).match(/const VERSION=(\d+);/);
+    if(m&&+m[1]>VERSION&&new URLSearchParams(location.search).get("v")!==m[1])location.replace(location.pathname+"?v="+m[1]+location.hash)}catch(e){}}
+update();document.addEventListener("visibilitychange",()=>{if(!document.hidden)update()});
 </script>
 </body>
 </html>
